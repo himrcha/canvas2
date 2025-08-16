@@ -1,0 +1,3135 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>고급 CAD 시스템 - ChangeMode 통합 (debug)</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        background-color: #f0f0f0;
+        overflow: hidden;
+      }
+
+      .cad-container {
+        display: flex;
+        height: 100vh;
+        background: #2c3e50;
+      }
+
+      .toolbar {
+        width: 320px;
+        background: #34495e;
+        color: white;
+        padding: 15px;
+        overflow-y: auto;
+        border-right: 3px solid #3498db;
+      }
+
+      .toolbar h3 {
+        margin-bottom: 15px;
+        color: #ecf0f1;
+        border-bottom: 2px solid #3498db;
+        padding-bottom: 8px;
+        font-size: 16px;
+      }
+
+      .mode-group {
+        margin-bottom: 25px;
+        background: #2c3e50;
+        padding: 15px;
+        border-radius: 8px;
+        border: 2px solid #34495e;
+      }
+
+      .mode-button {
+        display: block;
+        width: 100%;
+        padding: 12px;
+        margin: 6px 0;
+        background: #3498db;
+        color: white;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        transition: all 0.3s;
+        font-size: 14px;
+        font-weight: 500;
+      }
+
+      .mode-button:hover {
+        background: #2980b9;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(52, 152, 219, 0.4);
+      }
+
+      .mode-button.active {
+        background: #e74c3c;
+        box-shadow: 0 0 20px rgba(231, 76, 60, 0.6);
+      }
+
+      .mode-button.disabled {
+        background: #7f8c8d;
+        cursor: not-allowed;
+        opacity: 0.6;
+      }
+
+      .input-group {
+        margin: 12px 0;
+      }
+
+      .input-group label {
+        display: block;
+        margin-bottom: 6px;
+        font-size: 13px;
+        color: #bdc3c7;
+        font-weight: 500;
+      }
+
+      .input-group input,
+      .input-group select {
+        width: 100%;
+        padding: 10px;
+        border: 1px solid #7f8c8d;
+        border-radius: 4px;
+        background: #ecf0f1;
+        font-size: 13px;
+      }
+
+      .canvas-area {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        background: white;
+      }
+
+      .canvas-toolbar {
+        background: #ecf0f1;
+        padding: 12px;
+        border-bottom: 2px solid #bdc3c7;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+
+      .canvas-toolbar button {
+        padding: 10px 16px;
+        background: #3498db;
+        color: white;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 13px;
+        font-weight: 500;
+        transition: all 0.3s;
+      }
+
+      .canvas-toolbar button:hover {
+        background: #2980b9;
+        transform: translateY(-1px);
+      }
+
+      .canvas-toolbar button:disabled {
+        background: #95a5a6;
+        cursor: not-allowed;
+      }
+
+      .canvas-container {
+        flex: 1;
+        position: relative;
+        overflow: hidden;
+        background: white;
+      }
+
+      #drawingCanvas {
+        border: none;
+        cursor: crosshair;
+        display: block;
+        background: white;
+      }
+
+      .status-bar {
+        background: #34495e;
+        color: white;
+        padding: 12px 15px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 13px;
+        border-top: 2px solid #2c3e50;
+      }
+
+      .coordinates {
+        font-family: "Courier New", monospace;
+        font-weight: bold;
+        background: #2c3e50;
+        padding: 5px 10px;
+        border-radius: 4px;
+      }
+
+      .mode-info {
+        background: #e74c3c;
+        padding: 8px 12px;
+        border-radius: 4px;
+        font-weight: 500;
+      }
+
+      .progress-indicator {
+        background: #3498db;
+        color: white;
+        padding: 10px 15px;
+        border-radius: 4px;
+        margin: 10px 0;
+        display: none;
+        text-align: center;
+      }
+
+      .advanced-panel {
+        background: #2c3e50;
+        border-radius: 8px;
+        padding: 15px;
+        margin: 10px 0;
+        border: 2px solid #34495e;
+      }
+
+      .feature-toggle {
+        display: flex;
+        align-items: center;
+        margin: 8px 0;
+      }
+
+      .feature-toggle input[type="checkbox"] {
+        width: auto;
+        margin-right: 10px;
+      }
+
+      .file-actions {
+        display: flex;
+        gap: 8px;
+        margin: 10px 0;
+      }
+
+      .file-actions button {
+        flex: 1;
+        padding: 10px;
+        background: #27ae60;
+        color: white;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 12px;
+      }
+
+      .file-actions button:hover {
+        background: #219a52;
+      }
+
+      .step-controls {
+        background: #8e44ad;
+        padding: 15px;
+        border-radius: 6px;
+        margin: 10px 0;
+      }
+
+      .step-controls h4 {
+        color: white;
+        margin-bottom: 10px;
+      }
+
+      .step-buttons {
+        display: flex;
+        gap: 5px;
+        flex-wrap: wrap;
+      }
+
+      .step-button {
+        flex: 1;
+        min-width: 70px;
+        padding: 8px;
+        background: #9b59b6;
+        color: white;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 11px;
+      }
+
+      .step-button:hover {
+        background: #8e44ad;
+      }
+
+      .step-button.active {
+        background: #e67e22;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="cad-container">
+      <!-- 고급 도구 패널 -->
+      <div class="toolbar">
+        <h3>🏗️ CAD 모드 제어 시스템</h3>
+
+        <!-- 기본 모드 그룹 -->
+        <div class="mode-group">
+          <h4>기본 모드</h4>
+          <button class="mode-button active" data-mode="0">기본 모드</button>
+          <button class="mode-button" data-mode="1">외벽선 작성</button>
+          <button class="mode-button" data-mode="2">외벽선 삭제</button>
+          <button class="mode-button" data-mode="254">
+            외벽선 삭제 (고급)
+          </button>
+        </div>
+
+        <!-- 선택 및 편집 모드 -->
+        <div class="mode-group">
+          <h4>선택 및 편집</h4>
+          <button class="mode-button" data-mode="3">외벽 선택</button>
+          <button class="mode-button" data-mode="4">코너 선택</button>
+          <button class="mode-button" data-mode="5">桁 설정</button>
+          <button class="mode-button" data-mode="6">벽 입력</button>
+          <button class="mode-button" data-mode="7">고급 모드</button>
+        </div>
+
+        <!-- 자동 기능 -->
+        <div class="mode-group">
+          <h4>자동 기능</h4>
+          <button class="mode-button" data-mode="8">자동 지붕 생성</button>
+          <button class="mode-button" data-mode="9">지붕 편집</button>
+          <button class="mode-button" data-mode="10">점 선택</button>
+          <button class="mode-button" data-mode="11">보조선 편집</button>
+          <button class="mode-button" data-mode="12">보조선 편집 (B)</button>
+          <button class="mode-button" data-mode="13">보조선 편집 (C)</button>
+        </div>
+
+        <!-- 고급 기능 -->
+        <div class="mode-group">
+          <h4>고급 기능</h4>
+          <button class="mode-button" data-mode="18">보조선 전체 삭제</button>
+          <button class="mode-button" data-mode="20">처리 모드 A</button>
+          <button class="mode-button" data-mode="21">棟선 이동</button>
+          <button class="mode-button" data-mode="236">처리 실행</button>
+        </div>
+
+        <!-- 단계별 제어 -->
+        <div class="step-controls">
+          <h4>단계별 제어</h4>
+          <div class="step-buttons">
+            <button class="step-button" data-step="1">Step 1</button>
+            <button class="step-button" data-step="2">Step 2</button>
+            <button class="step-button" data-step="3">Step 3</button>
+            <button class="step-button" data-step="4">Step 4</button>
+          </div>
+        </div>
+
+        <!-- 속성 제어 -->
+        <div class="advanced-panel">
+          <h3>🔧 속성 제어</h3>
+          <div class="input-group">
+            <label>선 두께:</label>
+            <input type="range" id="lineWidth" min="1" max="10" value="2" />
+            <span id="lineWidthValue">2px</span>
+          </div>
+
+          <div class="input-group">
+            <label>색상:</label>
+            <input type="color" id="lineColor" value="#000000" />
+          </div>
+
+          <div class="input-group">
+            <label>그리드 크기:</label>
+            <input type="number" id="gridSize" value="20" min="5" max="100" />
+          </div>
+
+          <div class="feature-toggle">
+            <input type="checkbox" id="snapToGrid" checked />
+            <label>그리드 스냅</label>
+          </div>
+
+          <div class="feature-toggle">
+            <input type="checkbox" id="showGrid" checked />
+            <label>그리드 표시</label>
+          </div>
+        </div>
+
+        <!-- 파일 관리 -->
+        <div class="advanced-panel">
+          <h3>📁 파일 관리</h3>
+          <div class="file-actions">
+            <button onclick="cadSystem.saveProject()">저장</button>
+            <button onclick="cadSystem.loadProject()">불러오기</button>
+          </div>
+          <div class="file-actions">
+            <button onclick="cadSystem.exportAutoRoof()">
+              AutoRoof 내보내기
+            </button>
+            <button onclick="cadSystem.importAutoRoof()">
+              AutoRoof 가져오기
+            </button>
+          </div>
+          <button class="mode-button" onclick="cadSystem.clearAll()">
+            전체 지우기
+          </button>
+        </div>
+
+        <div class="progress-indicator" id="progressIndicator">
+          처리 중... 잠시만 기다려주세요.
+        </div>
+      </div>
+
+      <!-- 캔버스 영역 -->
+      <div class="canvas-area">
+        <div class="canvas-toolbar">
+          <button onclick="cadSystem.undo()">실행취소 (Ctrl+Z)</button>
+          <button onclick="cadSystem.redo()">다시실행 (Ctrl+Y)</button>
+          <button onclick="cadSystem.zoomIn()">확대</button>
+          <button onclick="cadSystem.zoomOut()">축소</button>
+          <button onclick="cadSystem.zoomFit()">전체보기</button>
+          <button onclick="cadSystem.resetView()">보기 초기화</button>
+          <button
+            onclick="cadSystem.drawWallDiagonals()"
+            style="background: #16a085"
+          >
+            대각선 그리기
+          </button>
+          <button
+            onclick="cadSystem.drawIntersectionLines()"
+            style="background: #8e44ad"
+          >
+            선 만나기
+          </button>
+          <button
+            onclick="cadSystem.drawRidgeLines()"
+            style="background: #d35400"
+          >
+            용마루
+          </button>
+          <button
+            onclick="cadSystem.trimDiagonals()"
+            style="background: #c0392b"
+          >
+            대각선 절삭
+          </button>
+          <button
+            onclick="cadSystem.executeAutoRoof()"
+            style="background: #e67e22"
+          >
+            지붕 자동 생성
+          </button>
+          <input
+            type="file"
+            id="fileInput"
+            style="display: none"
+            accept=".json,.cad,.txt"
+          />
+        </div>
+
+        <div class="canvas-container">
+          <canvas id="drawingCanvas"></canvas>
+        </div>
+
+        <div class="status-bar">
+          <div class="coordinates" id="mouseCoords">X: 0, Y: 0</div>
+          <div class="mode-info" id="currentMode">기본 모드</div>
+          <div id="objectCount">객체 수: 0</div>
+          <div id="zoomLevel">배율: 100%</div>
+          <div id="processingStatus">준비</div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      class AdvancedCADSystemWithChangeMode {
+        constructor() {
+          this.canvas = document.getElementById("drawingCanvas");
+          this.ctx = this.canvas.getContext("2d");
+
+          // VB ChangeMode 함수의 전역 변수들을 JavaScript로 변환
+          this.global_96 = 0; // VB의 global_96
+          this.global_52 = 0; // VB의 global_52
+          this.global_54 = 0; // VB의 global_54
+          this.isProcessing = false;
+
+          // 메모리 변수들 (VB의 MemVar들을 시뮬레이션)
+          this.MemVar_C1C5F8 = -1; // 현재 선택된 인덱스
+          this.MemVar_C1C5FA = -1; // 상태 플래그
+          this.MemVar_C1C5FC = -1; // 상태 플래그 2
+          this.MemVar_C1C668 = 0; // 히스토리 인덱스
+          this.MemVar_C1C5D8 = 100; // 최대 객체 수
+
+          // 데이터 구조들
+          this.objects = [];
+          this.wallLines = [];
+          this.wallPolygons = [];
+          this.roofData = [];
+          this.selectedObjects = [];
+          this.history = [];
+          this.historyIndex = -1;
+          this.undoBuffer = [];
+
+          // 현재 모드 및 상태
+          this.currentMode = 0;
+          this.currentStep = 1;
+          this.isDrawing = false;
+          this.isPolylineDrawing = false; // 외벽선 연속 그리기 상태
+          this.startPoint = { x: 0, y: 0 };
+          this.endPoint = { x: 0, y: 0 };
+          this.polyStartPoint = null; // 다각형 시작점
+          this.polyLastPoint = null; // 마지막 확정점
+          this.currentPolylineVertices = []; // 진행 중 정점 목록
+
+          // 뷰포트 설정
+          this.zoom = 1;
+          this.panX = 0;
+          this.panY = 0;
+          this.gridSize = 20;
+          this.snapToGrid = true;
+          this.showGrid = true;
+
+          // 외벽선 관련 상태
+          this.MemVar_C1C5E0 = new Array(this.MemVar_C1C5D8).fill(0); // 객체 상태 배열
+          this.MemVar_C1C5C0 = new Array(this.MemVar_C1C5D8).fill(null); // 객체 데이터 배열
+
+          this.initializeCanvas();
+          this.setupEventListeners();
+          this.saveState();
+        }
+
+        initializeCanvas() {
+          this.resizeCanvas();
+          window.addEventListener("resize", () => this.resizeCanvas());
+        }
+
+        resizeCanvas() {
+          const container = this.canvas.parentElement;
+          this.canvas.width = container.clientWidth;
+          this.canvas.height = container.clientHeight;
+          this.redraw();
+        }
+
+        setupEventListeners() {
+          // 모드 버튼 이벤트
+          document.querySelectorAll(".mode-button").forEach((button) => {
+            button.addEventListener("click", (e) => {
+              if (e.target.dataset.mode) {
+                this.changeMode(parseInt(e.target.dataset.mode));
+              }
+            });
+          });
+
+          // 단계 버튼 이벤트
+          document.querySelectorAll(".step-button").forEach((button) => {
+            button.addEventListener("click", (e) => {
+              if (e.target.dataset.step) {
+                this.setStep(parseInt(e.target.dataset.step));
+              }
+            });
+          });
+
+          // 캔버스 이벤트
+          this.canvas.addEventListener("mousedown", (e) =>
+            this.handleMouseDown(e)
+          );
+          this.canvas.addEventListener("mousemove", (e) =>
+            this.handleMouseMove(e)
+          );
+          this.canvas.addEventListener("mouseup", (e) => this.handleMouseUp(e));
+          this.canvas.addEventListener("wheel", (e) => this.handleWheel(e));
+
+          // 키보드 이벤트
+          document.addEventListener("keydown", (e) => this.handleKeyDown(e));
+
+          // 속성 변경 이벤트
+          document
+            .getElementById("lineWidth")
+            .addEventListener("input", (e) => {
+              document.getElementById("lineWidthValue").textContent =
+                e.target.value + "px";
+            });
+
+          document.getElementById("gridSize").addEventListener("input", (e) => {
+            this.gridSize = parseInt(e.target.value);
+            this.redraw();
+          });
+
+          document
+            .getElementById("snapToGrid")
+            .addEventListener("change", (e) => {
+              this.snapToGrid = e.target.checked;
+            });
+
+          document
+            .getElementById("showGrid")
+            .addEventListener("change", (e) => {
+              this.showGrid = e.target.checked;
+              this.redraw();
+            });
+
+          document
+            .getElementById("fileInput")
+            .addEventListener("change", (e) => {
+              this.handleFileLoad(e);
+            });
+        }
+
+        // VB의 ChangeMode 함수를 JavaScript로 변환
+        changeMode(index) {
+          console.log(`ChangeMode 호출: ${index}`);
+
+          // VB 코드의 첫 번째 조건문 변환
+          if (this.global_96 === 0) {
+            this.global_96 = index;
+          }
+
+          // 모든 모드 버튼 비활성화 후 현재 모드 활성화
+          document
+            .querySelectorAll(".mode-button")
+            .forEach((btn) => btn.classList.remove("active"));
+          const currentButton = document.querySelector(
+            `[data-mode="${index}"]`
+          );
+          if (currentButton) {
+            currentButton.classList.add("active");
+          }
+
+          this.currentMode = index;
+          let var_272 = index; // VB 코드의 var_272 변수
+
+          // VB 코드의 switch 구문을 JavaScript로 변환
+          switch (var_272) {
+            case 0: // 기본 모드
+              this.handleMode0();
+              break;
+
+            case 1: // 외벽선 작성
+            case 40: // 특별 모드 (VB의 &H28)
+              this.handleMode1(index);
+              break;
+
+            case 2: // 외벽선 삭제
+            case 254: // 특별 삭제 모드 (VB의 &HFE)
+              this.handleMode2(index);
+              break;
+
+            case 3: // 외벽 선택
+              this.handleMode3();
+              break;
+
+            case 4: // 코너 선택
+              this.handleMode4();
+              break;
+
+            case 5: // 桁 설정
+              this.handleMode5();
+              break;
+
+            case 6: // 벽 입력
+              this.handleMode6();
+              break;
+
+            case 7: // 고급 모드
+              this.handleMode7();
+              break;
+
+            case 8: // 자동 지붕 생성
+              this.handleMode8();
+              break;
+
+            case 9: // 지붕 편집
+              this.handleMode9();
+              break;
+
+            case 10: // 점 선택
+              this.handleMode10();
+              break;
+
+            case 11: // 보조선 편집
+            case 12: // 보조선 편집 B
+            case 13: // 보조선 편집 C
+              this.handleModeHojosen(var_272);
+              break;
+
+            case 18: // 보조선 전체 삭제
+              this.handleMode18();
+              break;
+
+            case 20: // 처리 모드 A (VB의 &H14)
+            case 236: // 처리 실행 (VB의 &HEC)
+              this.handleModeProcess(var_272);
+              break;
+
+            case 21: // 棟선 이동 (VB의 &H15)
+              this.handleMode21();
+              break;
+
+            default:
+              this.handleDefaultMode(var_272);
+              break;
+          }
+
+          // VB 코드의 마지막 부분 - 화면 갱신
+          this.redraw();
+          this.updateUI();
+        }
+
+        // 각 모드별 처리 함수들
+        handleMode0() {
+          this.setModeText("기본 모드");
+          this.canvas.style.cursor = "default";
+          this.showMessage("기본 모드로 전환되었습니다.");
+        }
+
+        handleMode1(index) {
+          this.setModeText("외벽선 작성");
+          this.canvas.style.cursor = "crosshair";
+
+          // VB 코드의 FrameStep 표시 로직
+          this.showFrameStep(true);
+          this.showMessage(
+            "외벽선 작성 모드입니다. 점들을 클릭하여 외벽선을 그리세요."
+          );
+
+          if (index === 1) {
+            this.setStep(1);
+            this.global_96 = index;
+          } else if (index === 40) {
+            // &H28
+            this.setStep(1);
+            this.global_96 = 1;
+          }
+        }
+
+        handleMode2(index) {
+          this.setModeText("외벽선 삭제");
+          this.canvas.style.cursor = "not-allowed";
+
+          // VB 코드의 삭제 확인 로직
+          if (this.MemVar_C1C5F8 < 0) {
+            this.showMessage("삭제할 객체가 선택되지 않았습니다.");
+            return;
+          }
+
+          if (this.MemVar_C1C5E0[this.MemVar_C1C5F8] === -1) {
+            let shouldDelete = false;
+
+            if (index === 2) {
+              shouldDelete = confirm("외벽선을 삭제합니다, 좋습니까?");
+            } else {
+              shouldDelete = true; // 자동 삭제
+            }
+
+            if (shouldDelete) {
+              this.executeWallLineDeletion();
+            }
+          }
+        }
+
+        handleMode3() {
+          this.setModeText("외벽 선택 (軒・けらば・壁・片流れ)");
+          this.canvas.style.cursor = "pointer";
+          this.showFrameLine(true);
+          this.showMessage("외벽을 선택하세요.");
+        }
+
+        handleMode4() {
+          this.setModeText("코너 선택");
+          this.canvas.style.cursor = "pointer";
+          this.showFrameKado(true);
+          this.showMessage("코너를 선택하세요.");
+        }
+
+        handleMode5() {
+          this.setModeText("桁上げ・桁下げ 설정");
+          this.canvas.style.cursor = "move";
+          this.showFrameKeta(true);
+          this.showMessage("桁上げ・桁下げ를 설정하세요.");
+        }
+
+        handleMode6() {
+          this.setModeText("벽 입력");
+          this.canvas.style.cursor = "crosshair";
+          this.showFrameKabe(true);
+          this.showMessage("벽을 입력하세요.");
+        }
+
+        handleMode7() {
+          this.setModeText("고급 모드");
+          this.canvas.style.cursor = "default";
+          this.showMessage("고급 모드가 활성화되었습니다.");
+        }
+
+        handleMode8() {
+          this.setModeText("자동 지붕 생성");
+          if (this.MemVar_C1C5F8 === -1) {
+            this.showMessage("선택된 객체가 없습니다.");
+            return;
+          }
+
+          if (this.MemVar_C1C5E0[this.MemVar_C1C5F8] === 0) {
+            this.showMessage("유효한 외벽선이 없습니다.");
+            return;
+          }
+
+          this.executeAutoRoof();
+        }
+
+        handleMode9() {
+          this.setModeText("지붕 편집 모드");
+          this.canvas.style.cursor = "move";
+          this.showMessage("지붕을 편집할 수 있습니다.");
+        }
+
+        handleMode10() {
+          this.setModeText("점 선택 모드");
+          this.canvas.style.cursor = "crosshair";
+          this.showMessage("점을 선택하세요.");
+        }
+
+        handleModeHojosen(mode) {
+          this.setModeText(`보조선 편집 모드 ${mode - 10}`);
+          this.canvas.style.cursor = "default";
+          this.showMessage(`보조선 편집 모드 ${mode - 10}가 활성화되었습니다.`);
+        }
+
+        handleMode18() {
+          this.setModeText("보조선 전체 삭제");
+
+          // VB 코드의 보조선 전체 삭제 로직
+          const dataObject = this.MemVar_C1C5C0[this.MemVar_C1C5F8];
+          if (dataObject && dataObject.auxiliaryLineCount > 0) {
+            if (confirm("보조선을 전삭제해도 좋습니까?")) {
+              this.executeDeleteAllAuxiliaryLines();
+            }
+          } else {
+            this.showMessage("삭제할 보조선이 없습니다.");
+          }
+        }
+
+        handleModeProcess(mode) {
+          this.setModeText(mode === 20 ? "처리 모드 A" : "처리 실행");
+
+          // VB 코드의 복잡한 처리 로직 시뮬레이션
+          this.showProgress("처리 중... 잠시만 기다려주세요.");
+
+          setTimeout(() => {
+            this.executeComplexProcessing(mode);
+            this.hideProgress();
+          }, 2000);
+        }
+
+        handleMode21() {
+          this.setModeText("棟선 이동");
+          this.canvas.style.cursor = "move";
+          this.showFrameMune(true);
+          this.showMessage("棟선을 이동하세요.");
+        }
+
+        handleDefaultMode(mode) {
+          this.setModeText(`모드 ${mode}`);
+          this.canvas.style.cursor = "default";
+          this.showMessage(`모드 ${mode}가 선택되었습니다.`);
+        }
+
+        // VB 코드의 자동 지붕 생성 기능
+        executeAutoRoof() {
+          if (this.wallLines.length < 3) {
+            alert("지붕을 생성하려면 최소 3개의 외벽선이 필요합니다.");
+            return;
+          }
+
+          this.showProgress("AutoRoof 실행 중... 잠시만 기다려주세요.");
+
+          // VB 코드의 파일 출력 로직 시뮬레이션
+          this.createAutoRoofInputFile();
+
+          setTimeout(() => {
+            this.processAutoRoofGeneration();
+            this.hideProgress();
+          }, 3000);
+        }
+
+        createAutoRoofInputFile() {
+          // VB의 AutoRoof_InputData_ver001.txt 생성 로직 시뮬레이션
+          const inputData = {
+            version: "ver001",
+            wallLines: this.wallLines.map((wall) => ({
+              startX: wall.startX,
+              startY: wall.startY,
+              endX: wall.endX,
+              endY: wall.endY,
+              properties: wall.properties || {},
+            })),
+            timestamp: new Date().toISOString(),
+          };
+
+          console.log("AutoRoof 입력 데이터 생성:", inputData);
+          this.autoRoofInputData = inputData;
+        }
+
+        processAutoRoofGeneration() {
+          // VB의 AutoRoof.exe 실행 시뮬레이션
+          if (!this.autoRoofInputData) {
+            this.showMessage("입력 데이터가 없습니다.");
+            return;
+          }
+
+          // 자동 지붕 생성 알고리즘 (단순화된 버전)
+          const roofPolygon = this.generateRoofFromWalls(this.wallLines);
+
+          if (roofPolygon) {
+            this.roofData.push({
+              type: "autoRoof",
+              polygon: roofPolygon,
+              color: "#8B4513",
+              lineWidth: 2,
+              timestamp: new Date().toISOString(),
+            });
+
+            this.objects.push(...this.roofData);
+            this.showMessage("자동 지붕 생성이 완료되었습니다.");
+            this.updateObjectCount();
+            this.redraw();
+            this.saveState();
+          } else {
+            this.showMessage("지붕 생성에 실패했습니다.");
+          }
+        }
+
+        generateRoofFromWalls(walls) {
+          if (walls.length < 3) return null;
+
+          // 외벽선들의 중심점 계산
+          const centerX =
+            walls.reduce(
+              (sum, wall) => sum + (wall.startX + wall.endX) / 2,
+              0
+            ) / walls.length;
+          const centerY =
+            walls.reduce(
+              (sum, wall) => sum + (wall.startY + wall.endY) / 2,
+              0
+            ) / walls.length;
+
+          // 지붕 다각형 생성 (단순화된 알고리즘)
+          const roofPoints = walls.map((wall) => ({
+            x: (wall.startX + wall.endX) / 2,
+            y: (wall.startY + wall.endY) / 2,
+          }));
+
+          return {
+            center: { x: centerX, y: centerY },
+            points: roofPoints,
+          };
+        }
+
+        // VB 코드의 외벽선 삭제 실행
+        executeWallLineDeletion() {
+          // VB 코드의 삭제 로직 시뮬레이션
+          const targetIndex = this.MemVar_C1C5F8;
+
+          if (targetIndex >= 0 && targetIndex < this.MemVar_C1C5E0.length) {
+            // 실행취소 버퍼에 저장
+            this.saveUndoState();
+
+            // 해당 인덱스의 객체 삭제
+            this.MemVar_C1C5E0[targetIndex] = 0;
+
+            // 관련 객체들도 삭제
+            this.objects = this.objects.filter(
+              (obj, index) => index !== targetIndex
+            );
+            this.wallLines = this.wallLines.filter(
+              (wall, index) => index !== targetIndex
+            );
+
+            // 히스토리 업데이트
+            this.MemVar_C1C668 = (this.MemVar_C1C668 + 1) % 10;
+
+            this.showMessage("외벽선이 삭제되었습니다.");
+            this.updateObjectCount();
+            this.redraw();
+          }
+        }
+
+        // VB 코드의 보조선 전체 삭제
+        executeDeleteAllAuxiliaryLines() {
+          this.saveUndoState();
+
+          // 보조선만 필터링하여 삭제
+          this.objects = this.objects.filter(
+            (obj) => obj.type !== "auxiliaryLine"
+          );
+
+          const currentData = this.MemVar_C1C5C0[this.MemVar_C1C5F8];
+          if (currentData) {
+            currentData.auxiliaryLineCount = 0;
+            if (currentData.auxiliaryLines) {
+              delete currentData.auxiliaryLines;
+            }
+          }
+
+          this.showMessage("모든 보조선이 삭제되었습니다.");
+          this.updateObjectCount();
+          this.redraw();
+        }
+
+        // VB 코드의 복잡한 처리 로직
+        executeComplexProcessing(mode) {
+          // VB 코드의 복잡한 처리 로직 시뮬레이션
+          console.log(`복잡한 처리 실행: 모드 ${mode}`);
+
+          if (mode === 236) {
+            // 전체 처리 실행
+            this.processAllObjects();
+          } else {
+            // 일반 처리
+            this.processSelectedObjects();
+          }
+
+          this.showMessage(`모드 ${mode} 처리가 완료되었습니다.`);
+        }
+
+        processAllObjects() {
+          // 모든 객체에 대한 처리
+          this.objects.forEach((obj) => {
+            if (obj.needsProcessing) {
+              obj.processed = true;
+              obj.processedAt = new Date().toISOString();
+            }
+          });
+        }
+
+        processSelectedObjects() {
+          // 선택된 객체에 대한 처리
+          this.selectedObjects.forEach((obj) => {
+            obj.processed = true;
+            obj.processedAt = new Date().toISOString();
+          });
+        }
+
+        // UI 프레임 표시/숨김 함수들
+        showFrameStep(show) {
+          // VB의 FrameStep 표시 로직
+          console.log(`FrameStep 표시: ${show}`);
+        }
+
+        showFrameLine(show) {
+          // VB의 FrameLine 표시 로직
+          console.log(`FrameLine 표시: ${show}`);
+        }
+
+        showFrameKado(show) {
+          // VB의 FrameKado 표시 로직
+          console.log(`FrameKado 표시: ${show}`);
+        }
+
+        showFrameKeta(show) {
+          // VB의 FrameKeta 표시 로직
+          console.log(`FrameKeta 표시: ${show}`);
+        }
+
+        showFrameKabe(show) {
+          // VB의 FrameKabe 표시 로직
+          console.log(`FrameKabe 표시: ${show}`);
+        }
+
+        showFrameMune(show) {
+          // VB의 FrameMune 표시 로직
+          console.log(`FrameMune 표시: ${show}`);
+        }
+
+        // 단계 설정
+        setStep(step) {
+          this.currentStep = step;
+
+          // 모든 단계 버튼 비활성화
+          document
+            .querySelectorAll(".step-button")
+            .forEach((btn) => btn.classList.remove("active"));
+
+          // 현재 단계 버튼 활성화
+          const stepButton = document.querySelector(`[data-step="${step}"]`);
+          if (stepButton) {
+            stepButton.classList.add("active");
+          }
+
+          console.log(`단계 ${step} 설정됨`);
+        }
+
+        // 기존 메서드들
+        setModeText(modeText) {
+          document.getElementById("currentMode").textContent = modeText;
+        }
+
+        showMessage(message) {
+          const progressIndicator =
+            document.getElementById("progressIndicator");
+          progressIndicator.textContent = message;
+          progressIndicator.style.display = "block";
+
+          setTimeout(() => {
+            progressIndicator.style.display = "none";
+          }, 4000);
+        }
+
+        showProgress(message) {
+          const progressIndicator =
+            document.getElementById("progressIndicator");
+          progressIndicator.textContent = message;
+          progressIndicator.style.display = "block";
+          this.isProcessing = true;
+
+          document.getElementById("processingStatus").textContent = "처리 중";
+        }
+
+        hideProgress() {
+          document.getElementById("progressIndicator").style.display = "none";
+          this.isProcessing = false;
+          document.getElementById("processingStatus").textContent = "준비";
+        }
+
+        updateUI() {
+          this.updateObjectCount();
+          document.getElementById(
+            "zoomLevel"
+          ).textContent = `배율: ${Math.round(this.zoom * 100)}%`;
+        }
+
+        // 마우스 이벤트 처리
+        getMousePos(e) {
+          const rect = this.canvas.getBoundingClientRect();
+          let x = (e.clientX - rect.left - this.panX) / this.zoom;
+          let y = (e.clientY - rect.top - this.panY) / this.zoom;
+
+          if (this.snapToGrid) {
+            x = Math.round(x / this.gridSize) * this.gridSize;
+            y = Math.round(y / this.gridSize) * this.gridSize;
+          }
+
+          return { x, y };
+        }
+
+        handleMouseDown(e) {
+          if (this.isProcessing) return;
+
+          const pos = this.getMousePos(e);
+          this.startPoint = pos;
+
+          switch (this.currentMode) {
+            case 1: // 외벽선 작성
+              this.handleWallPolylineClick(pos);
+              break;
+            case 2: // 외벽선 삭제
+              this.deleteWallLineAt(pos);
+              break;
+            case 3: // 외벽 선택
+            case 4: // 코너 선택
+              this.selectObject(pos);
+              break;
+            case 6: // 벽 입력
+              this.isDrawing = true;
+              this.startWall(pos);
+              break;
+          }
+        }
+
+        handleMouseMove(e) {
+          const pos = this.getMousePos(e);
+          this.endPoint = pos;
+
+          // 마우스 좌표 표시
+          document.getElementById("mouseCoords").textContent = `X: ${Math.round(
+            pos.x
+          )}, Y: ${Math.round(pos.y)}`;
+
+          if (
+            this.currentMode === 1 &&
+            this.isPolylineDrawing &&
+            this.polyLastPoint
+          ) {
+            this.redraw();
+            this.drawPreviewLineFrom(this.polyLastPoint, pos);
+          }
+        }
+
+        handleMouseUp(e) {
+          // 외벽선 작성은 클릭 기반 처리로 변경 (mouseup에서 별도 처리 없음)
+          if (this.currentMode === 6 && this.isDrawing) {
+            const pos = this.getMousePos(e);
+            this.endPoint = pos;
+            this.createWall();
+            this.isDrawing = false;
+            this.saveState();
+          }
+        }
+
+        handleWheel(e) {
+          e.preventDefault();
+          const delta = e.deltaY > 0 ? 0.9 : 1.1;
+          this.zoom *= delta;
+          this.zoom = Math.max(0.1, Math.min(5, this.zoom));
+
+          this.updateUI();
+          this.redraw();
+        }
+
+        handleKeyDown(e) {
+          if (e.ctrlKey) {
+            switch (e.key) {
+              case "z":
+                e.preventDefault();
+                this.undo();
+                break;
+              case "y":
+                e.preventDefault();
+                this.redo();
+                break;
+              case "s":
+                e.preventDefault();
+                this.saveProject();
+                break;
+            }
+          }
+
+          if (e.key === "Delete") {
+            this.deleteSelectedObjects();
+          }
+
+          if (e.key === "Escape") {
+            this.selectedObjects = [];
+            this.redraw();
+          }
+        }
+
+        // 드로잉 관련 메서드들
+        startWallLine(pos) {
+          // 기존 단발성 메시지 함수는 유지되지만 사용하지 않음
+          this.showMessage(
+            "외벽선을 클릭으로 이어 그리세요. 시작점으로 돌아오면 완료됩니다."
+          );
+        }
+
+        createWallLine() {
+          const wallLine = {
+            type: "wallLine",
+            startX: this.startPoint.x,
+            startY: this.startPoint.y,
+            endX: this.endPoint.x,
+            endY: this.endPoint.y,
+            color: "#e74c3c",
+            lineWidth: 3,
+            timestamp: new Date().toISOString(),
+          };
+
+          this.wallLines.push(wallLine);
+          this.objects.push(wallLine);
+
+          // MemVar 업데이트
+          const newIndex = this.objects.length - 1;
+          if (newIndex < this.MemVar_C1C5D8) {
+            this.MemVar_C1C5E0[newIndex] = -1; // 활성 상태
+            this.MemVar_C1C5F8 = newIndex; // 현재 선택
+          }
+
+          this.updateObjectCount();
+          this.redraw();
+        }
+
+        // 외벽선 연속 그리기: 클릭 처리
+        handleWallPolylineClick(pos) {
+          const closeTolerance = 8; // 월드 좌표 기준 px (그리드 스냅 시 동일 단위)
+
+          if (!this.isPolylineDrawing) {
+            // 첫 클릭: 시작
+            this.isPolylineDrawing = true;
+            this.polyStartPoint = { x: pos.x, y: pos.y };
+            this.polyLastPoint = { x: pos.x, y: pos.y };
+            this.startPoint = { x: pos.x, y: pos.y };
+            this.endPoint = { x: pos.x, y: pos.y };
+            this.currentPolylineVertices = [{ x: pos.x, y: pos.y }];
+            this.showMessage(
+              "다음 점을 클릭하여 선을 추가하고, 시작점 근처를 클릭하면 닫힙니다."
+            );
+            return;
+          }
+
+          // 진행 중: 시작점으로 닫힘 체크
+          if (this.polyStartPoint) {
+            const dx0 = pos.x - this.polyStartPoint.x;
+            const dy0 = pos.y - this.polyStartPoint.y;
+            const distToStart = Math.hypot(dx0, dy0);
+            if (distToStart <= closeTolerance && this.polyLastPoint) {
+              // 마지막 세그먼트: 마지막점 -> 시작점
+              this.startPoint = { ...this.polyLastPoint };
+              this.endPoint = { ...this.polyStartPoint };
+              this.createWallLine();
+              // 완료
+              this.isPolylineDrawing = false;
+              this.polyStartPoint = null;
+              this.polyLastPoint = null;
+              // 폴리곤 정점 저장
+              if (this.currentPolylineVertices.length >= 3) {
+                const vertices = [...this.currentPolylineVertices];
+                this.wallPolygons.push(vertices);
+              }
+              this.currentPolylineVertices = [];
+              this.saveState();
+              this.redraw();
+              this.showMessage("외벽선 작성이 완료되었습니다.");
+              return;
+            }
+          }
+
+          // 새 세그먼트: 마지막점 -> 클릭점
+          if (this.polyLastPoint) {
+            this.startPoint = { ...this.polyLastPoint };
+            this.endPoint = { x: pos.x, y: pos.y };
+            this.createWallLine();
+            this.polyLastPoint = { x: pos.x, y: pos.y };
+            // 정점 누적
+            this.currentPolylineVertices.push({
+              x: this.endPoint.x,
+              y: this.endPoint.y,
+            });
+            this.saveState();
+            this.redraw();
+          }
+        }
+
+        deleteWallLineAt(pos) {
+          const tolerance = 10 / this.zoom;
+
+          for (let i = this.wallLines.length - 1; i >= 0; i--) {
+            const wall = this.wallLines[i];
+            if (
+              this.distanceToLine(
+                pos,
+                { x: wall.startX, y: wall.startY },
+                { x: wall.endX, y: wall.endY }
+              ) < tolerance
+            ) {
+              // 삭제 확인
+              if (confirm("이 외벽선을 삭제하시겠습니까?")) {
+                this.wallLines.splice(i, 1);
+                this.objects = this.objects.filter((obj) => obj !== wall);
+                this.MemVar_C1C5E0[i] = 0; // 비활성 상태
+
+                this.updateObjectCount();
+                this.redraw();
+                this.saveState();
+              }
+              break;
+            }
+          }
+        }
+
+        startWall(pos) {
+          this.showMessage("벽 끝점을 클릭하세요.");
+        }
+
+        createWall() {
+          const wall = {
+            type: "wall",
+            startX: this.startPoint.x,
+            startY: this.startPoint.y,
+            endX: this.endPoint.x,
+            endY: this.endPoint.y,
+            color: "#34495e",
+            lineWidth: 5,
+            timestamp: new Date().toISOString(),
+          };
+
+          this.objects.push(wall);
+          this.updateObjectCount();
+          this.redraw();
+        }
+
+        selectObject(pos) {
+          const tolerance = 10 / this.zoom;
+
+          for (let i = this.objects.length - 1; i >= 0; i--) {
+            const obj = this.objects[i];
+            if (this.isPointNearObject(pos, obj, tolerance)) {
+              this.selectedObjects = [obj];
+              this.MemVar_C1C5F8 = i; // 선택된 인덱스 업데이트
+              this.redraw();
+              this.highlightSelected();
+              this.showMessage(`${obj.type} 객체가 선택되었습니다.`);
+              return;
+            }
+          }
+
+          this.selectedObjects = [];
+          this.MemVar_C1C5F8 = -1;
+          this.redraw();
+        }
+
+        isPointNearObject(point, obj, tolerance) {
+          switch (obj.type) {
+            case "wallLine":
+            case "wall":
+              return (
+                this.distanceToLine(
+                  point,
+                  { x: obj.startX, y: obj.startY },
+                  { x: obj.endX, y: obj.endY }
+                ) < tolerance
+              );
+            case "autoRoof":
+              if (obj.polygon && obj.polygon.points) {
+                const center = obj.polygon.center;
+                const distance = Math.sqrt(
+                  Math.pow(point.x - center.x, 2) +
+                    Math.pow(point.y - center.y, 2)
+                );
+                return distance < tolerance * 5; // 지붕은 더 큰 허용 범위
+              }
+              return false;
+            default:
+              return false;
+          }
+        }
+
+        distanceToLine(point, lineStart, lineEnd) {
+          const A = point.x - lineStart.x;
+          const B = point.y - lineStart.y;
+          const C = lineEnd.x - lineStart.x;
+          const D = lineEnd.y - lineStart.y;
+
+          const dot = A * C + B * D;
+          const lenSq = C * C + D * D;
+          let param = -1;
+
+          if (lenSq !== 0) {
+            param = dot / lenSq;
+          }
+
+          let xx, yy;
+
+          if (param < 0) {
+            xx = lineStart.x;
+            yy = lineStart.y;
+          } else if (param > 1) {
+            xx = lineEnd.x;
+            yy = lineEnd.y;
+          } else {
+            xx = lineStart.x + param * C;
+            yy = lineStart.y + param * D;
+          }
+
+          const dx = point.x - xx;
+          const dy = point.y - yy;
+          return Math.sqrt(dx * dx + dy * dy);
+        }
+
+        drawPreviewLine() {
+          const ctx = this.ctx;
+          const p1 = this.worldToScreen(this.startPoint.x, this.startPoint.y);
+          const p2 = this.worldToScreen(this.endPoint.x, this.endPoint.y);
+
+          ctx.save();
+          ctx.strokeStyle = "#3498db";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([5, 5]);
+
+          // 미리보기 선 (스크린 공간)
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.stroke();
+
+          // 포인트 표시
+          ctx.setLineDash([]);
+          ctx.fillStyle = "#3498db";
+          ctx.beginPath();
+          ctx.arc(p1.x, p1.y, 3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(p2.x, p2.y, 3, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 좌표 라벨 표시
+          const sx = Math.round(this.startPoint.x);
+          const sy = Math.round(this.startPoint.y);
+          const ex = Math.round(this.endPoint.x);
+          const ey = Math.round(this.endPoint.y);
+
+          const startText = `S(${sx}, ${sy})`;
+          const endText = `E(${ex}, ${ey})`;
+
+          ctx.font = "12px sans-serif";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "bottom";
+          // halo
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = "white";
+          ctx.strokeText(startText, p1.x + 8, p1.y - 6);
+          ctx.strokeText(endText, p2.x + 8, p2.y - 6);
+          // fill
+          ctx.fillStyle = "#111";
+          ctx.fillText(startText, p1.x + 8, p1.y - 6);
+          ctx.fillText(endText, p2.x + 8, p2.y - 6);
+
+          ctx.restore();
+        }
+
+        // 연속 그리기 미리보기 (마지막점 -> 현재 마우스)
+        drawPreviewLineFrom(fromPoint, toPoint) {
+          const ctx = this.ctx;
+          const p1 = this.worldToScreen(fromPoint.x, fromPoint.y);
+          const p2 = this.worldToScreen(toPoint.x, toPoint.y);
+
+          ctx.save();
+          ctx.strokeStyle = "#3498db";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([5, 5]);
+
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.stroke();
+
+          // 포인트
+          ctx.setLineDash([]);
+          ctx.fillStyle = "#3498db";
+          ctx.beginPath();
+          ctx.arc(p1.x, p1.y, 3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(p2.x, p2.y, 3, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 좌표 라벨
+          const sx = Math.round(fromPoint.x);
+          const sy = Math.round(fromPoint.y);
+          const ex = Math.round(toPoint.x);
+          const ey = Math.round(toPoint.y);
+          const startText = `S(${sx}, ${sy})`;
+          const endText = `E(${ex}, ${ey})`;
+
+          ctx.font = "12px sans-serif";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "bottom";
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = "white";
+          ctx.strokeText(startText, p1.x + 8, p1.y - 6);
+          ctx.strokeText(endText, p2.x + 8, p2.y - 6);
+          ctx.fillStyle = "#111";
+          ctx.fillText(startText, p1.x + 8, p1.y - 6);
+          ctx.fillText(endText, p2.x + 8, p2.y - 6);
+
+          ctx.restore();
+        }
+
+        drawObject(obj) {
+          this.ctx.save();
+          this.ctx.strokeStyle = obj.color || "#000000";
+          this.ctx.lineWidth = obj.lineWidth || 1;
+
+          switch (obj.type) {
+            case "wallLine":
+            case "wall":
+              this.ctx.beginPath();
+              this.ctx.moveTo(obj.startX, obj.startY);
+              this.ctx.lineTo(obj.endX, obj.endY);
+              this.ctx.stroke();
+              break;
+            case "diagonal":
+              this.ctx.beginPath();
+              this.ctx.moveTo(obj.startX, obj.startY);
+              this.ctx.lineTo(obj.endX, obj.endY);
+              this.ctx.stroke();
+              break;
+            case "ridge":
+              this.ctx.beginPath();
+              this.ctx.moveTo(obj.startX, obj.startY);
+              this.ctx.lineTo(obj.endX, obj.endY);
+              this.ctx.stroke();
+              break;
+            case "dashedGuide":
+              this.ctx.setLineDash([6, 6]);
+              this.ctx.beginPath();
+              this.ctx.moveTo(obj.startX, obj.startY);
+              this.ctx.lineTo(obj.endX, obj.endY);
+              this.ctx.stroke();
+              this.ctx.setLineDash([]);
+              break;
+            case "intersectionPoint":
+              this.ctx.fillStyle = obj.color;
+              this.ctx.beginPath();
+              this.ctx.arc(obj.x, obj.y, obj.radius, 0, 2 * Math.PI);
+              this.ctx.fill();
+              break;
+            case "connectionLine":
+              this.ctx.beginPath();
+              this.ctx.moveTo(obj.startX, obj.startY);
+              this.ctx.lineTo(obj.endX, obj.endY);
+              this.ctx.stroke();
+              break;
+
+            case "autoRoof":
+              if (obj.polygon && obj.polygon.points) {
+                this.ctx.fillStyle = obj.color;
+                this.ctx.globalAlpha = 0.7;
+                this.ctx.beginPath();
+
+                if (obj.polygon.points.length > 0) {
+                  this.ctx.moveTo(
+                    obj.polygon.points[0].x,
+                    obj.polygon.points[0].y
+                  );
+                  for (let i = 1; i < obj.polygon.points.length; i++) {
+                    this.ctx.lineTo(
+                      obj.polygon.points[i].x,
+                      obj.polygon.points[i].y
+                    );
+                  }
+                  this.ctx.closePath();
+                  this.ctx.fill();
+                  this.ctx.stroke();
+                }
+              }
+              break;
+          }
+
+          this.ctx.restore();
+        }
+
+        // 화면 좌표 변환 (월드 -> 스크린)
+        worldToScreen(x, y) {
+          return {
+            x: x * this.zoom + this.panX,
+            y: y * this.zoom + this.panY,
+          };
+        }
+
+        // 외벽선 길이 라벨 그리기 (스크린 고정 크기)
+        drawLengthLabelForLine(x1, y1, x2, y2) {
+          // 선 벡터를 스크린 공간으로 변환
+          const p1 = this.worldToScreen(x1, y1);
+          const p2 = this.worldToScreen(x2, y2);
+
+          const sdx = p2.x - p1.x;
+          const sdy = p2.y - p1.y;
+          const lenScreen = Math.hypot(sdx, sdy);
+          if (lenScreen < 1) return;
+
+          // 월드 길이 계산 (그리드 단위)
+          const lenWorld = Math.hypot(x2 - x1, y2 - y1);
+          const text = `거리: ${Math.round(lenWorld)}`;
+
+          // 중앙점과 법선 방향 (스크린 공간)
+          const mx = (p1.x + p2.x) / 2;
+          const my = (p1.y + p2.y) / 2;
+          const nx = -sdy / lenScreen;
+          const ny = sdx / lenScreen;
+          const offset = 12; // px
+          const tx = mx + nx * offset;
+          const ty = my + ny * offset;
+
+          // 텍스트 그리기 (스크린 고정)
+          const ctx = this.ctx;
+          ctx.save();
+          ctx.font = "12px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = "white";
+          ctx.strokeText(text, tx, ty);
+          ctx.fillStyle = "#111";
+          ctx.fillText(text, tx, ty);
+          ctx.restore();
+        }
+
+        // 모든 외벽선에 길이 라벨 표시
+        drawWallLineLabels() {
+          for (const wall of this.wallLines) {
+            this.drawLengthLabelForLine(
+              wall.startX,
+              wall.startY,
+              wall.endX,
+              wall.endY
+            );
+          }
+        }
+
+        // 모든 외벽선의 시작/끝 좌표 라벨 및 포인트 표시
+        drawWallLineEndpointLabels() {
+          const ctx = this.ctx;
+          ctx.save();
+          ctx.font = "12px sans-serif";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "bottom";
+
+          for (const wall of this.wallLines) {
+            const p1 = this.worldToScreen(wall.startX, wall.startY);
+            const p2 = this.worldToScreen(wall.endX, wall.endY);
+
+            // 포인트 마커
+            ctx.fillStyle = "#3498db";
+            ctx.beginPath();
+            ctx.arc(p1.x, p1.y, 3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(p2.x, p2.y, 3, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 텍스트
+            const sx = Math.round(wall.startX);
+            const sy = Math.round(wall.startY);
+            const ex = Math.round(wall.endX);
+            const ey = Math.round(wall.endY);
+            const startText = `S(${sx}, ${sy})`;
+            const endText = `E(${ex}, ${ey})`;
+
+            // halo
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = "white";
+            ctx.strokeText(startText, p1.x + 8, p1.y - 6);
+            ctx.strokeText(endText, p2.x + 8, p2.y - 6);
+            // fill
+            ctx.fillStyle = "#111";
+            ctx.fillText(startText, p1.x + 8, p1.y - 6);
+            ctx.fillText(endText, p2.x + 8, p2.y - 6);
+          }
+
+          ctx.restore();
+        }
+
+        drawGrid() {
+          if (!this.showGrid) return;
+
+          this.ctx.save();
+          this.ctx.strokeStyle = "#ecf0f1";
+          this.ctx.lineWidth = 1;
+
+          const gridSize = this.gridSize * this.zoom;
+          const width = this.canvas.width;
+          const height = this.canvas.height;
+
+          for (let x = this.panX % gridSize; x < width; x += gridSize) {
+            this.ctx.beginPath();
+            this.ctx.moveTo(x, 0);
+            this.ctx.lineTo(x, height);
+            this.ctx.stroke();
+          }
+
+          for (let y = this.panY % gridSize; y < height; y += gridSize) {
+            this.ctx.beginPath();
+            this.ctx.moveTo(0, y);
+            this.ctx.lineTo(width, y);
+            this.ctx.stroke();
+          }
+
+          this.ctx.restore();
+        }
+
+        redraw() {
+          this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+          this.drawGrid();
+
+          this.ctx.save();
+          this.ctx.scale(this.zoom, this.zoom);
+          this.ctx.translate(this.panX / this.zoom, this.panY / this.zoom);
+
+          this.objects.forEach((obj) => this.drawObject(obj));
+
+          this.ctx.restore();
+
+          // 외벽선 길이 라벨은 화면 좌표(비스케일)로 그린다
+          this.drawWallLineLabels();
+          // 외벽선의 시작/끝 좌표 라벨 및 포인트
+          this.drawWallLineEndpointLabels();
+        }
+
+        highlightSelected() {
+          this.ctx.save();
+          this.ctx.strokeStyle = "#f39c12";
+          this.ctx.lineWidth = 4;
+          this.ctx.setLineDash([8, 4]);
+
+          this.selectedObjects.forEach((obj) => {
+            this.drawObject(obj);
+          });
+
+          this.ctx.restore();
+        }
+
+        updateObjectCount() {
+          document.getElementById(
+            "objectCount"
+          ).textContent = `객체 수: ${this.objects.length}`;
+        }
+
+        // 외벽선의 각 변 중점에서 시작해 맞은편 외벽선까지 점선 가이드를 그림
+        drawDiagonalIntersectionGuides() {
+          if (!this.wallPolygons || this.wallPolygons.length === 0) return;
+
+          // 기존 점선 가이드, 교차점, 연결선 제거
+          this.objects = this.objects.filter(
+            (o) =>
+              o.type !== "dashedGuide" &&
+              o.type !== "intersectionPoint" &&
+              o.type !== "connectionLine"
+          );
+
+          const cross = (ax, ay, bx, by) => ax * by - ay * bx;
+          const intersectRayWithSegment = (origin, dir, a, b) => {
+            const r = dir;
+            const s = { x: b.x - a.x, y: b.y - a.y };
+            const denom = cross(r.x, r.y, s.x, s.y);
+            if (Math.abs(denom) < 1e-8) return null; // 평행
+            const w = { x: a.x - origin.x, y: a.y - origin.y };
+            const t = cross(w.x, w.y, s.x, s.y) / denom; // ray
+            const u = cross(w.x, w.y, r.x, r.y) / denom; // segment
+            if (t > 1e-6 && u >= -1e-6 && u <= 1 + 1e-6) {
+              return {
+                t,
+                point: { x: origin.x + r.x * t, y: origin.y + r.y * t },
+              };
+            }
+            return null;
+          };
+
+          // 선분 교차 계산 함수
+          const segIntersect = (a, b) => {
+            const p = { x: a.startX, y: a.startY };
+            const r = { x: a.endX - a.startX, y: a.endY - a.startY };
+            const q = { x: b.startX, y: b.startY };
+            const s = { x: b.endX - b.startX, y: b.endY - b.startY };
+            const rxs = cross(r.x, r.y, s.x, s.y);
+            const q_p = { x: q.x - p.x, y: q.y - p.y };
+            if (Math.abs(rxs) < 1e-8) return null; // 평행 또는 공선
+            const t = cross(q_p.x, q_p.y, s.x, s.y) / rxs; // on a
+            const u = cross(q_p.x, q_p.y, r.x, r.y) / rxs; // on b
+            if (t >= 0 && t <= 1 && u >= 0 && u <= 1) {
+              return {
+                x: p.x + t * r.x,
+                y: p.y + t * r.y,
+                tA: t,
+                tB: u,
+              };
+            }
+            return null;
+          };
+
+          // 대각선들 가져오기
+          const diagonals = this.objects.filter((o) => o.type === "diagonal");
+          if (diagonals.length < 2) return;
+
+          // 대각선들 사이의 교차점 찾기
+          const intersections = [];
+          for (let i = 0; i < diagonals.length; i++) {
+            for (let j = i + 1; j < diagonals.length; j++) {
+              const a = diagonals[i];
+              const b = diagonals[j];
+              const hit = segIntersect(a, b);
+              if (hit) {
+                intersections.push(hit);
+              }
+            }
+          }
+
+          // 교차점들을 빨간색 점으로 표시하고, 각 교차점에서 대각선까지 검정색 연결선 그리기
+          for (const intersection of intersections) {
+            const intersectionPoint = {
+              type: "intersectionPoint",
+              x: intersection.x,
+              y: intersection.y,
+              color: "#e74c3c",
+              radius: 3,
+            };
+            this.objects.push(intersectionPoint);
+
+            // 교차점에서 각 방향으로 직선을 그어서 처음으로 대각선과 만나는 지점까지 연결
+            const directions = [
+              { x: 1, y: 0 }, // 오른쪽
+              { x: -1, y: 0 }, // 왼쪽
+              { x: 0, y: 1 }, // 아래쪽
+              { x: 0, y: -1 }, // 위쪽
+              { x: 1, y: 1 }, // 오른쪽 아래 대각선
+              { x: 1, y: -1 }, // 오른쪽 위 대각선
+              { x: -1, y: 1 }, // 왼쪽 아래 대각선
+              { x: -1, y: -1 }, // 왼쪽 위 대각선
+            ];
+
+            for (const dir of directions) {
+              // 방향 벡터 정규화
+              const length = Math.hypot(dir.x, dir.y);
+              const normalizedDir = {
+                x: dir.x / length,
+                y: dir.y / length,
+              };
+
+              let closestIntersection = null;
+              let minDistance = Infinity;
+
+              // 교차점에서 이 방향으로 직선을 그어서 처음으로 대각선과 만나는 지점 찾기
+              for (const diagonal of diagonals) {
+                const hit = intersectRayWithSegment(
+                  intersection,
+                  normalizedDir,
+                  { x: diagonal.startX, y: diagonal.startY },
+                  { x: diagonal.endX, y: diagonal.endY }
+                );
+
+                if (hit && hit.t > 1e-6 && hit.t < minDistance) {
+                  minDistance = hit.t;
+                  closestIntersection = hit.point;
+                }
+              }
+
+              // 가장 가까운 교차점까지 연결선 그리기
+              if (closestIntersection) {
+                const connectionLine = {
+                  type: "connectionLine",
+                  startX: intersection.x,
+                  startY: intersection.y,
+                  endX: closestIntersection.x,
+                  endY: closestIntersection.y,
+                  color: "#000000",
+                  lineWidth: 1,
+                };
+                this.objects.push(connectionLine);
+              }
+            }
+          }
+
+          // 교차점이 있을 때만 외벽선의 각 변 중점에서 시작해 맞은편 외벽선까지 검정색 점선 가이드를 그림
+          if (intersections.length > 0) {
+            for (const poly of this.wallPolygons) {
+              const n = poly.length;
+              if (n < 3) continue;
+              for (let i = 0; i < n; i++) {
+                const a = poly[i];
+                const b = poly[(i + 1) % n];
+                const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+                const ex = b.x - a.x;
+                const ey = b.y - a.y;
+                const len = Math.hypot(ex, ey);
+                if (len < 1e-6) continue;
+                const nx = -ey / len;
+                const ny = ex / len;
+                const dirs = [
+                  { x: nx, y: ny },
+                  { x: -nx, y: -ny },
+                ];
+
+                let best = null;
+                for (const dir of dirs) {
+                  let bestT = Infinity;
+                  let bestP = null;
+                  for (let k = 0; k < n; k++) {
+                    if (k === i) continue; // 현재 변 제외
+                    const c = poly[k];
+                    const d = poly[(k + 1) % n];
+                    const hit = intersectRayWithSegment(mid, dir, c, d);
+                    if (hit && hit.t < bestT) {
+                      bestT = hit.t;
+                      bestP = hit.point;
+                    }
+                  }
+                  if (bestP && (!best || best.t > bestT)) {
+                    best = { t: bestT, p: bestP, dir };
+                  }
+                }
+
+                if (best && best.p) {
+                  const inset = 0.5; // 화면 겹침 방지
+                  const end = {
+                    x: best.p.x - best.dir.x * inset,
+                    y: best.p.y - best.dir.y * inset,
+                  };
+
+                  // 검정색 점선 가이드를 objects에 추가
+                  const dashedGuide = {
+                    type: "dashedGuide",
+                    startX: mid.x,
+                    startY: mid.y,
+                    endX: end.x,
+                    endY: end.y,
+                    color: "#000000",
+                    lineWidth: 1.5,
+                    isDashed: true,
+                  };
+                  this.objects.push(dashedGuide);
+                }
+              }
+            }
+          }
+        }
+
+        // 실행취소/다시실행
+        saveState() {
+          this.history = this.history.slice(0, this.historyIndex + 1);
+          this.history.push(
+            JSON.stringify({
+              objects: this.objects,
+              wallLines: this.wallLines,
+              roofData: this.roofData,
+              memVars: {
+                C1C5F8: this.MemVar_C1C5F8,
+                C1C5E0: [...this.MemVar_C1C5E0],
+                C1C668: this.MemVar_C1C668,
+              },
+            })
+          );
+          this.historyIndex++;
+
+          if (this.history.length > 50) {
+            this.history.shift();
+            this.historyIndex--;
+          }
+        }
+
+        saveUndoState() {
+          this.saveState();
+        }
+
+        undo() {
+          if (this.historyIndex > 0) {
+            this.historyIndex--;
+            const state = JSON.parse(this.history[this.historyIndex]);
+
+            this.objects = state.objects;
+            this.wallLines = state.wallLines;
+            this.roofData = state.roofData;
+            this.MemVar_C1C5F8 = state.memVars.C1C5F8;
+            this.MemVar_C1C5E0 = [...state.memVars.C1C5E0];
+            this.MemVar_C1C668 = state.memVars.C1C5E0;
+
+            // 외벽선 작성 모드에서 실행취소 시 시작점을 이전 직선의 끝점으로 이동
+            if (
+              this.currentMode === "wallLine" &&
+              this.isPolylineDrawing &&
+              this.wallLines.length > 0
+            ) {
+              const lastWallLine = this.wallLines[this.wallLines.length - 1];
+              this.polyStartPoint = {
+                x: lastWallLine.endX,
+                y: lastWallLine.endY,
+              };
+              this.polyLastPoint = {
+                x: lastWallLine.endX,
+                y: lastWallLine.endY,
+              };
+            }
+
+            this.updateObjectCount();
+            this.redraw();
+            this.showMessage("실행취소가 완료되었습니다.");
+          }
+        }
+
+        redo() {
+          if (this.historyIndex < this.history.length - 1) {
+            this.historyIndex++;
+            const state = JSON.parse(this.history[this.historyIndex]);
+
+            this.objects = state.objects;
+            this.wallLines = state.wallLines;
+            this.roofData = state.roofData;
+            this.MemVar_C1C5F8 = state.memVars.C1C5F8;
+            this.MemVar_C1C5E0 = [...state.memVars.C1C5E0];
+            this.MemVar_C1C668 = state.memVars.C1C668;
+
+            this.updateObjectCount();
+            this.redraw();
+            this.showMessage("다시실행이 완료되었습니다.");
+          }
+        }
+
+        // 줌 기능
+        zoomIn() {
+          this.zoom *= 1.2;
+          this.zoom = Math.min(5, this.zoom);
+          this.updateUI();
+          this.redraw();
+        }
+
+        zoomOut() {
+          this.zoom /= 1.2;
+          this.zoom = Math.max(0.1, this.zoom);
+          this.updateUI();
+          this.redraw();
+        }
+
+        zoomFit() {
+          if (this.objects.length === 0) return;
+
+          let minX = Infinity,
+            minY = Infinity,
+            maxX = -Infinity,
+            maxY = -Infinity;
+
+          this.objects.forEach((obj) => {
+            if (obj.startX !== undefined) {
+              minX = Math.min(minX, obj.startX, obj.endX);
+              minY = Math.min(minY, obj.startY, obj.endY);
+              maxX = Math.max(maxX, obj.startX, obj.endX);
+              maxY = Math.max(maxY, obj.startY, obj.endY);
+            } else if (obj.polygon && obj.polygon.points) {
+              obj.polygon.points.forEach((point) => {
+                minX = Math.min(minX, point.x);
+                minY = Math.min(minY, point.y);
+                maxX = Math.max(maxX, point.x);
+                maxY = Math.max(maxY, point.y);
+              });
+            }
+          });
+
+          const padding = 50;
+          const objectWidth = maxX - minX;
+          const objectHeight = maxY - minY;
+          const canvasWidth = this.canvas.width - padding * 2;
+          const canvasHeight = this.canvas.height - padding * 2;
+
+          this.zoom = Math.min(
+            canvasWidth / objectWidth,
+            canvasHeight / objectHeight
+          );
+          this.zoom = Math.max(0.1, Math.min(5, this.zoom));
+
+          this.panX =
+            (this.canvas.width - objectWidth * this.zoom) / 2 -
+            minX * this.zoom;
+          this.panY =
+            (this.canvas.height - objectHeight * this.zoom) / 2 -
+            minY * this.zoom;
+
+          this.updateUI();
+          this.redraw();
+        }
+
+        resetView() {
+          this.zoom = 1;
+          this.panX = 0;
+          this.panY = 0;
+          this.updateUI();
+          this.redraw();
+        }
+
+        clearAll() {
+          if (confirm("모든 객체를 삭제하시겠습니까?")) {
+            this.objects = [];
+            this.wallLines = [];
+            this.roofData = [];
+            this.selectedObjects = [];
+
+            // MemVar 초기화
+            this.MemVar_C1C5E0.fill(0);
+            this.MemVar_C1C5F8 = -1;
+            this.MemVar_C1C668 = 0;
+
+            this.updateObjectCount();
+            this.redraw();
+            this.saveState();
+            this.showMessage("모든 객체가 삭제되었습니다.");
+          }
+        }
+
+        deleteSelectedObjects() {
+          if (this.selectedObjects.length === 0) return;
+
+          this.saveUndoState();
+
+          this.selectedObjects.forEach((selectedObj) => {
+            const index = this.objects.indexOf(selectedObj);
+            if (index > -1) {
+              this.objects.splice(index, 1);
+              this.MemVar_C1C5E0[index] = 0; // 비활성화
+            }
+
+            const wallIndex = this.wallLines.indexOf(selectedObj);
+            if (wallIndex > -1) {
+              this.wallLines.splice(wallIndex, 1);
+            }
+          });
+
+          this.selectedObjects = [];
+          this.MemVar_C1C5F8 = -1;
+          this.updateObjectCount();
+          this.redraw();
+          this.saveState();
+        }
+
+        // 파일 관리
+        saveProject() {
+          const data = {
+            version: "2.0",
+            objects: this.objects,
+            wallLines: this.wallLines,
+            roofData: this.roofData,
+            memoryVariables: {
+              C1C5F8: this.MemVar_C1C5F8,
+              C1C5E0: this.MemVar_C1C5E0,
+              C1C668: this.MemVar_C1C668,
+              global_96: this.global_96,
+            },
+            settings: {
+              zoom: this.zoom,
+              panX: this.panX,
+              panY: this.panY,
+              gridSize: this.gridSize,
+              currentMode: this.currentMode,
+            },
+            meta: {
+              created: new Date().toISOString(),
+              cadVersion: "VB-JS-Convert-2.0",
+            },
+          };
+
+          const dataStr = JSON.stringify(data, null, 2);
+          const dataBlob = new Blob([dataStr], { type: "application/json" });
+
+          const link = document.createElement("a");
+          link.href = URL.createObjectURL(dataBlob);
+          link.download = `cad-project-${new Date()
+            .toISOString()
+            .slice(0, 10)}.json`;
+          link.click();
+
+          this.showMessage("프로젝트가 저장되었습니다.");
+        }
+
+        loadProject() {
+          document.getElementById("fileInput").click();
+        }
+
+        handleFileLoad(e) {
+          const file = e.target.files[0];
+          if (!file) return;
+
+          const reader = new FileReader();
+          reader.onload = (event) => {
+            try {
+              const data = JSON.parse(event.target.result);
+
+              this.objects = data.objects || [];
+              this.wallLines = data.wallLines || [];
+              this.roofData = data.roofData || [];
+
+              if (data.memoryVariables) {
+                this.MemVar_C1C5F8 = data.memoryVariables.C1C5F8 || -1;
+                this.MemVar_C1C5E0 =
+                  data.memoryVariables.C1C5E0 ||
+                  new Array(this.MemVar_C1C5D8).fill(0);
+                this.MemVar_C1C668 = data.memoryVariables.C1C668 || 0;
+                this.global_96 = data.memoryVariables.global_96 || 0;
+              }
+
+              if (data.settings) {
+                this.zoom = data.settings.zoom || 1;
+                this.panX = data.settings.panX || 0;
+                this.panY = data.settings.panY || 0;
+                this.gridSize = data.settings.gridSize || 20;
+                if (data.settings.currentMode !== undefined) {
+                  this.changeMode(data.settings.currentMode);
+                }
+              }
+
+              this.updateObjectCount();
+              this.updateUI();
+              this.redraw();
+              this.saveState();
+              this.showMessage("프로젝트가 로드되었습니다.");
+            } catch (error) {
+              alert("파일을 로드할 수 없습니다: " + error.message);
+            }
+          };
+          reader.readAsText(file);
+        }
+
+        exportAutoRoof() {
+          if (this.wallLines.length === 0) {
+            alert("내보낼 외벽선이 없습니다.");
+            return;
+          }
+
+          // VB 코드의 AutoRoof_InputData_ver001.txt 형식으로 내보내기
+          const autoRoofData = {
+            version: "ver001",
+            wallLines: this.wallLines.map((wall, index) => ({
+              index: index,
+              startX: wall.startX,
+              startY: wall.startY,
+              endX: wall.endX,
+              endY: wall.endY,
+              properties: wall.properties || {},
+            })),
+            timestamp: new Date().toISOString(),
+          };
+
+          const dataStr = JSON.stringify(autoRoofData, null, 2);
+          const dataBlob = new Blob([dataStr], { type: "application/json" });
+
+          const link = document.createElement("a");
+          link.href = URL.createObjectURL(dataBlob);
+          link.download = "AutoRoof_InputData_ver001.json";
+          link.click();
+
+          this.showMessage("AutoRoof 데이터가 내보내졌습니다.");
+        }
+
+        importAutoRoof() {
+          this.showMessage("AutoRoof 가져오기 기능 준비 중입니다.");
+        }
+
+        // 외벽선 폴리곤의 90° 코너에서 꼭지점을 시작점으로 45°(각 이등분선) 대각선을 내부 경계까지 그린다
+        drawWallDiagonals() {
+          if (!this.wallPolygons || this.wallPolygons.length === 0) {
+            this.showMessage("완료된 외벽선 폴리곤이 없습니다.");
+            return;
+          }
+
+          // 기존 대각선 제거
+          this.objects = this.objects.filter((o) => o.type !== "diagonal");
+
+          // 90° 판정: |cos(theta)| <= cos(85°) ≈ 0.087 (±5° 허용)
+          const isRightAngle = (ax, ay, bx, by, degTol = 5) => {
+            const dot = ax * bx + ay * by; // 단위벡터 간 내적 = cos(theta)
+            const limit = Math.cos(((90 - degTol) * Math.PI) / 180);
+            return Math.abs(dot) <= limit;
+          };
+
+          const normalize = (vx, vy) => {
+            const len = Math.hypot(vx, vy) || 1;
+            return { x: vx / len, y: vy / len, len };
+          };
+
+          const cross = (ax, ay, bx, by) => ax * by - ay * bx;
+          const polygonArea = (poly) => {
+            let a = 0;
+            const n = poly.length;
+            for (let i = 0; i < n; i++) {
+              const p = poly[i];
+              const q = poly[(i + 1) % n];
+              a += p.x * q.y - p.y * q.x;
+            }
+            return a / 2;
+          };
+          const pointInPolygon = (pt, poly) => {
+            // ray casting
+            let inside = false;
+            for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+              const xi = poly[i].x, yi = poly[i].y;
+              const xj = poly[j].x, yj = poly[j].y;
+              const intersect = yi > pt.y !== yj > pt.y &&
+                pt.x < ((xj - xi) * (pt.y - yi)) / (yj - yi + 1e-12) + xi;
+              if (intersect) inside = !inside;
+            }
+            return inside;
+          };
+          const intersectRayWithSegment = (origin, dir, a, b, eps = 1e-6) => {
+            const r = dir; // 단위벡터 권장
+            const s = { x: b.x - a.x, y: b.y - a.y };
+            const denom = cross(r.x, r.y, s.x, s.y);
+            if (Math.abs(denom) < 1e-8) return null; // 평행
+            const w = { x: a.x - origin.x, y: a.y - origin.y };
+            const t = cross(w.x, w.y, s.x, s.y) / denom;
+            const u = cross(w.x, w.y, r.x, r.y) / denom;
+            if (t > eps && u >= -eps && u <= 1 + eps) {
+              return {
+                t,
+                point: { x: origin.x + r.x * t, y: origin.y + r.y * t },
+              };
+            }
+            return null;
+          };
+
+          let created = 0;
+          for (const polygon of this.wallPolygons) {
+            if (!polygon || polygon.length < 3) continue;
+            const n = polygon.length;
+            const isCCW = polygonArea(polygon) > 0;
+            for (let i = 0; i < n; i++) {
+              const prev = polygon[(i - 1 + n) % n];
+              const curr = polygon[i];
+              const next = polygon[(i + 1) % n];
+
+              // 코너에서 바깥으로 뻗는 두 변의 단위벡터(curr->prev, curr->next)
+              const uPrev = normalize(prev.x - curr.x, prev.y - curr.y);
+              const uNext = normalize(next.x - curr.x, next.y - curr.y);
+
+              // 90도 코너 판정
+              if (!isRightAngle(uPrev.x, uPrev.y, uNext.x, uNext.y)) {
+                continue;
+              }
+
+              // 90°(convex)만 그린다. 270°(concave)는 건너뜀
+              const a = { x: prev.x - curr.x, y: prev.y - curr.y };
+              const b = { x: next.x - curr.x, y: next.y - curr.y };
+              const cz = cross(a.x, a.y, b.x, b.y);
+              const isConvex = isCCW ? cz < 0 : cz > 0;
+              if (!isConvex) {
+                // 270°는 여기서는 생성하지 않음
+                continue;
+              }
+
+              // 45° 이등분선 두 방향(90°와 270° 모두 처리)
+              let sum = { x: uPrev.x + uNext.x, y: uPrev.y + uNext.y };
+              const sLen = Math.hypot(sum.x, sum.y);
+              if (sLen < 1e-8) continue;
+              const dirA = { x: sum.x / sLen, y: sum.y / sLen };
+              const dirB = { x: -dirA.x, y: -dirA.y };
+
+              const findBestIntersection = (dirVec) => {
+                let bestT = Infinity;
+                let bestPoint = null;
+                for (let k = 0; k < n; k++) {
+                  const a = polygon[k];
+                  const b = polygon[(k + 1) % n];
+                  const isAdj =
+                    (k === (i - 1 + n) % n && (k + 1) % n === i) ||
+                    (k === i && (k + 1) % n === (i + 1) % n);
+                  if (isAdj) continue;
+                  const hit = intersectRayWithSegment(curr, dirVec, a, b);
+                  if (hit && hit.t < bestT) {
+                    bestT = hit.t;
+                    bestPoint = hit.point;
+                  }
+                }
+                return { bestT, bestPoint, dirVec };
+              };
+
+              // 내부 방향만 선택 (안전하게 내부성 테스트 사용)
+              const step = 1e-3;
+              const inA = pointInPolygon(
+                { x: curr.x + dirA.x * step, y: curr.y + dirA.y * step },
+                polygon
+              );
+              const inB = pointInPolygon(
+                { x: curr.x + dirB.x * step, y: curr.y + dirB.y * step },
+                polygon
+              );
+              const prefDir = inA && !inB ? dirA : !inA && inB ? dirB : dirA;
+              const chosen = findBestIntersection(prefDir);
+
+              if (chosen && chosen.bestPoint) {
+                const inset = 0.5; // 경계선 살짝 안쪽으로
+                const endX = chosen.bestPoint.x - chosen.dirVec.x * inset;
+                const endY = chosen.bestPoint.y - chosen.dirVec.y * inset;
+                const diag = {
+                  type: "diagonal",
+                  startX: curr.x,
+                  startY: curr.y,
+                  endX,
+                  endY,
+                  color: "#2ecc71",
+                  lineWidth: 1.5,
+                };
+                this.objects.push(diag);
+                created++;
+              }
+            }
+          }
+
+          if (created > 0) {
+            this.updateObjectCount();
+            this.redraw();
+            this.saveState();
+            this.showMessage(`대각선 ${created}개가 생성되었습니다.`);
+          } else {
+            this.showMessage("생성할 대각선이 없습니다. (직교 코너가 필요)");
+          }
+        }
+
+        // 교차점에서 8방향으로 직선을 그어서 대각선과 만나는 지점까지 연결
+        drawIntersectionLines() {
+          // 기존에 그려진 선들 삭제 (교차점, 연결선, 점선 가이드)
+          this.objects = this.objects.filter(
+            (o) =>
+              o.type !== "intersectionPoint" &&
+              o.type !== "connectionLine" &&
+              o.type !== "dashedGuide"
+          );
+
+          const diagonals = this.objects.filter((o) => o.type === "diagonal");
+          if (diagonals.length < 2) {
+            this.showMessage("교차점을 찾을 대각선이 충분하지 않습니다.");
+            return;
+          }
+
+          // 기존 교차점과 연결선 제거
+          this.objects = this.objects.filter(
+            (o) => o.type !== "intersectionPoint" && o.type !== "connectionLine"
+          );
+
+          const cross = (ax, ay, bx, by) => ax * by - ay * bx;
+          const intersectRayWithSegment = (origin, dir, a, b) => {
+            const r = dir;
+            const s = { x: b.x - a.x, y: b.y - a.y };
+            const denom = cross(r.x, r.y, s.x, s.y);
+            if (Math.abs(denom) < 1e-8) return null; // 평행
+            const w = { x: a.x - origin.x, y: a.y - origin.y };
+            const t = cross(w.x, w.y, s.x, s.y) / denom; // ray
+            const u = cross(w.x, w.y, r.x, r.y) / denom; // segment
+            if (t > 1e-6 && u >= -1e-6 && u <= 1 + 1e-6) {
+              return {
+                t,
+                point: { x: origin.x + r.x * t, y: origin.y + r.y * t },
+              };
+            }
+            return null;
+          };
+
+          // 선분 교차 계산 함수
+          const segIntersect = (a, b) => {
+            const p = { x: a.startX, y: a.startY };
+            const r = { x: a.endX - a.startX, y: a.endY - a.startY };
+            const q = { x: b.startX, y: b.startY };
+            const s = { x: b.endX - b.startX, y: b.endY - b.startY };
+            const rxs = cross(r.x, r.y, s.x, s.y);
+            const q_p = { x: q.x - p.x, y: q.y - p.y };
+            if (Math.abs(rxs) < 1e-8) return null; // 평행 또는 공선
+            const t = cross(q_p.x, q_p.y, s.x, s.y) / rxs; // on a
+            const u = cross(q_p.x, q_p.y, r.x, r.y) / rxs; // on b
+            if (t >= 0 && t <= 1 && u >= 0 && u <= 1) {
+              return {
+                x: p.x + t * r.x,
+                y: p.y + t * r.y,
+                tA: t,
+                tB: u,
+              };
+            }
+            return null;
+          };
+
+          // 대각선들 사이의 교차점 찾기
+          const intersections = [];
+          for (let i = 0; i < diagonals.length; i++) {
+            for (let j = i + 1; j < diagonals.length; j++) {
+              const a = diagonals[i];
+              const b = diagonals[j];
+              const hit = segIntersect(a, b);
+              if (hit) {
+                intersections.push(hit);
+              }
+            }
+          }
+
+          if (intersections.length === 0) {
+            this.showMessage("대각선들 사이에 교차점이 없습니다.");
+            return;
+          }
+
+          // 교차점들을 빨간색 점으로 표시
+          for (const intersection of intersections) {
+            const intersectionPoint = {
+              type: "intersectionPoint",
+              x: intersection.x,
+              y: intersection.y,
+              color: "#e74c3c",
+              radius: 3,
+            };
+            this.objects.push(intersectionPoint);
+          }
+
+          // 외벽선의 각 변 중점에서 시작해 대각선과 만나는 점선 가이드 그리기
+          if (this.wallPolygons && this.wallPolygons.length > 0) {
+            for (const poly of this.wallPolygons) {
+              const n = poly.length;
+              if (n < 3) continue;
+              for (let i = 0; i < n; i++) {
+                const a = poly[i];
+                const b = poly[(i + 1) % n];
+                const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+                const ex = b.x - a.x;
+                const ey = b.y - a.y;
+                const len = Math.hypot(ex, ey);
+                if (len < 1e-6) continue;
+                const nx = -ey / len;
+                const ny = ex / len;
+                const dirs = [
+                  { x: nx, y: ny },
+                  { x: -nx, y: -ny },
+                ];
+
+                let best = null;
+                for (const dir of dirs) {
+                  let bestT = Infinity;
+                  let bestP = null;
+                  let bestDiagonal = null;
+                  // 대각선들과의 교차점 찾기
+                  for (const diagonal of diagonals) {
+                    const hit = intersectRayWithSegment(
+                      mid,
+                      dir,
+                      { x: diagonal.startX, y: diagonal.startY },
+                      { x: diagonal.endX, y: diagonal.endY }
+                    );
+                    if (hit && hit.t < bestT) {
+                      bestT = hit.t;
+                      bestP = hit.point;
+                      bestDiagonal = diagonal; // 교차한 대각선 정보 저장
+                    }
+                  }
+                  if (bestP && (!best || best.t > bestT)) {
+                    best = { t: bestT, p: bestP, dir, diagonal: bestDiagonal };
+                  }
+                }
+
+                if (best && best.p) {
+                  // 대각선과 만나는 지점을 지나서 맞은편 외벽선까지 직선으로 연장
+                  // 중점에서 시작해서 맞은편 외벽선까지의 방향으로 레이를 쏘기
+                  let finalEnd = best.p;
+
+                  // 중점에서 시작해서 맞은편 외벽선까지의 교차점 찾기
+                  for (const poly of this.wallPolygons) {
+                    const n = poly.length;
+                    if (n < 3) continue;
+                    for (let k = 0; k < n; k++) {
+                      const c = poly[k];
+                      const d = poly[(k + 1) % n];
+
+                      // 현재 변(중점이 속한 변)은 제외
+                      if (
+                        (Math.abs(c.x - a.x) < 1e-6 &&
+                          Math.abs(c.y - a.y) < 1e-6 &&
+                          Math.abs(d.x - b.x) < 1e-6 &&
+                          Math.abs(d.y - b.y) < 1e-6) ||
+                        (Math.abs(c.x - b.x) < 1e-6 &&
+                          Math.abs(c.y - b.y) < 1e-6 &&
+                          Math.abs(d.x - a.x) < 1e-6 &&
+                          Math.abs(d.y - a.y) < 1e-6)
+                      ) {
+                        continue; // 현재 변은 건너뛰기
+                      }
+
+                      // 중점에서 시작해서 맞은편 외벽선까지의 교차점 찾기
+                      const hit = intersectRayWithSegment(
+                        mid, // 중점에서 시작
+                        best.dir, // 법선 방향으로
+                        c,
+                        d
+                      );
+                      if (hit && hit.t > 0) {
+                        // 중점보다 먼 곳에 있는 교차점
+                        // 대각선과의 교차점보다 더 먼 곳에 있는지 확인
+                        const distanceToIntersection = Math.hypot(
+                          best.p.x - mid.x,
+                          best.p.y - mid.y
+                        );
+                        if (hit.t > distanceToIntersection) {
+                          finalEnd = hit.point;
+                          break;
+                        }
+                      }
+                    }
+                    if (finalEnd !== best.p) break; // 맞은편 외벽선을 찾았으면 중단
+                  }
+
+                  // 대각선과 만나는 지점을 지나서 처음 만나는 대각선에서 멈춤
+                  let actualEnd = finalEnd;
+
+                  // 교차점에서 시작해서 처음 만나는 대각선과의 교차점 찾기
+                  let firstHit = null;
+                  let firstHitDistance = Infinity;
+
+                  for (const diagonal of diagonals) {
+                    if (diagonal === best.diagonal) continue; // 같은 대각선은 제외
+
+                    const hit = intersectRayWithSegment(
+                      best.p, // 교차점에서 시작
+                      best.dir, // 점선 방향으로
+                      { x: diagonal.startX, y: diagonal.startY },
+                      { x: diagonal.endX, y: diagonal.endY }
+                    );
+                    if (hit && hit.t > 0) {
+                      // 처음 만나는 대각선 찾기 (가장 가까운 대각선)
+                      const distanceToDiagonal = hit.t;
+                      if (distanceToDiagonal < firstHitDistance) {
+                        firstHitDistance = distanceToDiagonal;
+                        firstHit = hit;
+                      }
+                    }
+                  }
+
+                  // 처음 만나는 대각선이 있으면 그 지점에서 멈춤
+                  if (firstHit) {
+                    actualEnd = {
+                      x: best.p.x + best.dir.x * firstHit.t,
+                      y: best.p.y + best.dir.y * firstHit.t,
+                    };
+                  }
+
+                  // 점선 가이드를 objects에 추가 (대각선 접점을 지나서 대각선과 만나는 지점까지)
+                  const dashedGuide = {
+                    type: "dashedGuide",
+                    startX: mid.x,
+                    startY: mid.y,
+                    endX: actualEnd.x,
+                    endY: actualEnd.y,
+                    color: "#000000",
+                    lineWidth: 1.5,
+                    isDashed: true,
+                  };
+                  this.objects.push(dashedGuide);
+
+                  // 이 점선이 대각선 교차점을 통과하는지 확인
+                  // 점선이 대각선과 만나는 지점이 교차점과 일치하는지 확인
+                  let isPassingThroughIntersection = false;
+
+                  // 모든 교차점을 확인하여 이 점선이 통과하는지 검사
+                  for (const intersection of intersections) {
+                    const distance = Math.hypot(
+                      best.p.x - intersection.x,
+                      best.p.y - intersection.y
+                    );
+                    if (distance < 5) {
+                      // 5 단위 이내에 있으면 교차점을 통과하는 것으로 간주
+                      isPassingThroughIntersection = true;
+                      break;
+                    }
+                  }
+
+                  if (isPassingThroughIntersection) {
+                    // 교차점을 통과하는 점선이므로 검정색 선 추가
+                    // 검정색 선의 끝점은 점선의 끝점과 동일 (대각선과 만나는 지점)
+                    const blackLine = {
+                      type: "connectionLine",
+                      startX: best.p.x, // 교차점에서 시작
+                      startY: best.p.y,
+                      endX: actualEnd.x, // 점선의 끝점과 동일 (대각선과 만나는 지점)
+                      endY: actualEnd.y,
+                      color: "#000000",
+                      lineWidth: 2,
+                    };
+                    this.objects.push(blackLine);
+
+                    // 검정색 선과 만나는 대각선을 절삭하여 만나는 점을 끝점으로 만들기
+                    if (firstHit) {
+                      // 해당 대각선을 찾아서 끝점을 만나는 점으로 수정
+                      for (const diagonal of diagonals) {
+                        if (diagonal === best.diagonal) continue; // 같은 대각선은 제외
+
+                        // 270도 대각선인지 확인 (절삭하지 않음)
+                        const diagonalVector = {
+                          x: diagonal.endX - diagonal.startX,
+                          y: diagonal.endY - diagonal.startY,
+                        };
+                        const diagonalLength = Math.hypot(
+                          diagonalVector.x,
+                          diagonalVector.y
+                        );
+
+                        if (diagonalLength > 1e-6) {
+                          const unitVector = {
+                            x: diagonalVector.x / diagonalLength,
+                            y: diagonalVector.y / diagonalLength,
+                          };
+
+                          // 270도 방향인지 확인 (y축 음의 방향, 더 엄격한 조건)
+                          if (
+                            Math.abs(unitVector.x) < 0.05 && // x 방향 성분이 거의 없음
+                            unitVector.y < -0.8 // y 방향 성분이 확실히 음수
+                          ) {
+                            console.log(
+                              "270도 대각선 발견, 절삭 제외:",
+                              diagonal
+                            );
+                            continue; // 270도 대각선은 절삭하지 않음
+                          }
+                        }
+
+                        const hit = intersectRayWithSegment(
+                          best.p, // 교차점에서 시작
+                          best.dir, // 점선 방향으로
+                          { x: diagonal.startX, y: diagonal.startY },
+                          { x: diagonal.endX, y: diagonal.endY }
+                        );
+                        if (hit && hit.t > 0) {
+                          // 이 대각선이 검정색 선과 만나는 대각선인지 확인
+                          const intersectionPoint = {
+                            x: best.p.x + best.dir.x * hit.t,
+                            y: best.p.y + best.dir.y * hit.t,
+                          };
+
+                          // 만나는 점이 actualEnd와 일치하는지 확인
+                          const distance = Math.hypot(
+                            intersectionPoint.x - actualEnd.x,
+                            intersectionPoint.y - actualEnd.y
+                          );
+
+                          if (distance < 5) {
+                            // 5 단위 이내에 있으면 같은 점
+                            // 대각선의 끝점을 만나는 점으로 수정
+                            diagonal.endX = intersectionPoint.x;
+                            diagonal.endY = intersectionPoint.y;
+                            break;
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+
+          this.updateObjectCount();
+          this.redraw();
+          this.saveState();
+          this.showMessage(
+            `교차점 ${intersections.length}개에서 연결선이 생성되었습니다.`
+          );
+        }
+
+        // 대각선끼리 교차점에서 서로를 절삭하여, 교차점까지로 끝점을 잘라낸다
+        trimDiagonals() {
+          // 대상: objects 중 type === 'diagonal'
+          const diagonals = this.objects.filter((o) => o.type === "diagonal");
+          if (diagonals.length < 2) {
+            this.showMessage("절삭할 대각선이 충분하지 않습니다.");
+            return;
+          }
+
+          // 선분 교차 계산
+          const segIntersect = (p, p2, q, q2, eps = 1e-6) => {
+            const r = { x: p2.x - p.x, y: p2.y - p.y };
+            const s = { x: q2.x - q.x, y: q2.y - q.y };
+            const cross = (ax, ay, bx, by) => ax * by - ay * bx;
+            const rxs = cross(r.x, r.y, s.x, s.y);
+            const qpxr = cross(q.x - p.x, q.y - p.y, r.x, r.y);
+            if (Math.abs(rxs) < eps) return null; // 평행 또는 공선: 무시
+            const t = cross(q.x - p.x, q.y - p.y, s.x, s.y) / rxs;
+            const u = qpxr / rxs;
+            if (t >= -eps && t <= 1 + eps && u >= -eps && u <= 1 + eps) {
+              return { x: p.x + t * r.x, y: p.y + t * r.y, t, u };
+            }
+            return null;
+          };
+
+          // 90도 교차 판정 함수 (더 엄격, 직접 각도 계산)
+          const isRightAngleDirs = (ax, ay, bx, by, degTol = 0.5) => {
+            // 정규화
+            const la = Math.hypot(ax, ay);
+            const lb = Math.hypot(bx, by);
+            if (la < 1e-12 || lb < 1e-12) return false;
+            const ux = ax / la;
+            const uy = ay / la;
+            const vx = bx / lb;
+            const vy = by / lb;
+            // 각도 계산: theta in [0, pi]
+            const dot = ux * vx + uy * vy;
+            const crs = ux * vy - uy * vx;
+            const theta = Math.abs(Math.atan2(crs, dot)) * (180 / Math.PI);
+            return Math.abs(theta - 90) <= degTol;
+          };
+
+          // 교차점 수집 (서로 다른 선분쌍)
+          const intersectionsByIndex = new Map(); // idx -> [{t, point}]
+          const getIdx = (d) => this.objects.indexOf(d);
+          for (let i = 0; i < diagonals.length; i++) {
+            for (let j = i + 1; j < diagonals.length; j++) {
+              const a = diagonals[i];
+              const b = diagonals[j];
+              const hit = segIntersect(
+                { x: a.startX, y: a.startY },
+                { x: a.endX, y: a.endY },
+                { x: b.startX, y: b.startY },
+                { x: b.endX, y: b.endY }
+              );
+              if (!hit) continue;
+
+              // 교차하더라도 두 대각선이 90도에 가깝지 않으면 제외
+              const ra = { x: a.endX - a.startX, y: a.endY - a.startY };
+              const rb = { x: b.endX - b.startX, y: b.endY - b.startY };
+              if (!isRightAngleDirs(ra.x, ra.y, rb.x, rb.y)) continue;
+
+              const ia = getIdx(a);
+              const ib = getIdx(b);
+              if (ia >= 0) {
+                if (!intersectionsByIndex.has(ia))
+                  intersectionsByIndex.set(ia, []);
+                intersectionsByIndex
+                  .get(ia)
+                  .push({ t: hit.t, point: { x: hit.x, y: hit.y } });
+              }
+              if (ib >= 0) {
+                if (!intersectionsByIndex.has(ib))
+                  intersectionsByIndex.set(ib, []);
+                intersectionsByIndex
+                  .get(ib)
+                  .push({ t: hit.u, point: { x: hit.x, y: hit.y } });
+              }
+            }
+          }
+
+          // 각 대각선마다 시작점에서 가장 가까운 교차점으로 끝점 절삭
+          let trimmed = 0;
+          for (const [objIdx, hits] of intersectionsByIndex.entries()) {
+            if (!hits || hits.length === 0) continue;
+            const obj = this.objects[objIdx];
+            const r = { x: obj.endX - obj.startX, y: obj.endY - obj.startY };
+            // 시작점 기준 t가 가장 작은 양수 값 선택
+            let best = null;
+            for (const h of hits) {
+              if (h.t > 1e-6 && (best === null || h.t < best.t)) best = h;
+            }
+            if (best) {
+              obj.endX = best.point.x;
+              obj.endY = best.point.y;
+              trimmed++;
+            }
+          }
+
+          if (trimmed > 0) {
+            this.updateObjectCount();
+            this.redraw();
+            this.saveState();
+            this.showMessage(`대각선 ${trimmed}개 절삭되었습니다.`);
+          } else {
+            this.showMessage("절삭할 교차점이 없습니다.");
+          }
+
+          // 2) 절삭 후 270°(concave) 코너의 대각선을 생성
+          if (this.wallPolygons && this.wallPolygons.length > 0) {
+            const cross = (ax, ay, bx, by) => ax * by - ay * bx;
+            const normalize = (vx, vy) => {
+              const len = Math.hypot(vx, vy) || 1;
+              return { x: vx / len, y: vy / len, len };
+            };
+            const polygonArea = (poly) => {
+              let a = 0;
+              const n = poly.length;
+              for (let i = 0; i < n; i++) {
+                const p = poly[i];
+                const q = poly[(i + 1) % n];
+                a += p.x * q.y - p.y * q.x;
+              }
+              return a / 2;
+            };
+            const pointInPolygon = (pt, poly) => {
+              let inside = false;
+              for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+                const xi = poly[i].x, yi = poly[i].y;
+                const xj = poly[j].x, yj = poly[j].y;
+                const intersect = yi > pt.y !== yj > pt.y &&
+                  pt.x < ((xj - xi) * (pt.y - yi)) / (yj - yi + 1e-12) + xi;
+                if (intersect) inside = !inside;
+              }
+              return inside;
+            };
+            const intersectRayWithSegment = (origin, dir, a, b, eps = 1e-6) => {
+              const r = dir;
+              const s = { x: b.x - a.x, y: b.y - a.y };
+              const denom = cross(r.x, r.y, s.x, s.y);
+              if (Math.abs(denom) < 1e-8) return null;
+              const w = { x: a.x - origin.x, y: a.y - origin.y };
+              const t = cross(w.x, w.y, s.x, s.y) / denom;
+              const u = cross(w.x, w.y, r.x, r.y) / denom;
+              if (t > eps && u >= -eps && u <= 1 + eps) {
+                return { t, point: { x: origin.x + r.x * t, y: origin.y + r.y * t } };
+              }
+              return null;
+            };
+
+            let added270 = 0;
+            for (const polygon of this.wallPolygons) {
+              if (!polygon || polygon.length < 3) continue;
+              const n = polygon.length;
+              const isCCW = polygonArea(polygon) > 0;
+              for (let i = 0; i < n; i++) {
+                const prev = polygon[(i - 1 + n) % n];
+                const curr = polygon[i];
+                const next = polygon[(i + 1) % n];
+                const a = { x: prev.x - curr.x, y: prev.y - curr.y };
+                const b = { x: next.x - curr.x, y: next.y - curr.y };
+                const cz = cross(a.x, a.y, b.x, b.y);
+                const isConvex = isCCW ? cz < 0 : cz > 0;
+                if (isConvex) continue; // 90°는 여기서 스킵 (즉, 270°만 생성)
+
+                // 270°용 이등분선 방향 계산
+                const uPrev = normalize(a.x, a.y);
+                const uNext = normalize(b.x, b.y);
+                let sum = { x: uPrev.x + uNext.x, y: uPrev.y + uNext.y };
+                const sLen = Math.hypot(sum.x, sum.y);
+                if (sLen < 1e-8) continue;
+                const dirA = { x: sum.x / sLen, y: sum.y / sLen };
+                const dirB = { x: -dirA.x, y: -dirA.y };
+
+                // 내부를 향하는 쪽 선택 (270°의 내부 방향)
+                const step = 1e-3;
+                const inA = pointInPolygon(
+                  { x: curr.x + dirA.x * step, y: curr.y + dirA.y * step },
+                  polygon
+                );
+                const inB = pointInPolygon(
+                  { x: curr.x + dirB.x * step, y: curr.y + dirB.y * step },
+                  polygon
+                );
+                const prefDir = inA && !inB ? dirA : !inA && inB ? dirB : dirB;
+
+                // 경계와의 교차점 계산(인접 변 제외)
+                let bestT = Infinity;
+                let bestPoint = null;
+                for (let k = 0; k < n; k++) {
+                  const pa = polygon[k];
+                  const pb = polygon[(k + 1) % n];
+                  const isAdj =
+                    (k === (i - 1 + n) % n && (k + 1) % n === i) ||
+                    (k === i && (k + 1) % n === (i + 1) % n);
+                  if (isAdj) continue;
+                  const hit = intersectRayWithSegment(curr, prefDir, pa, pb);
+                  if (hit && hit.t < bestT) {
+                    bestT = hit.t;
+                    bestPoint = hit.point;
+                  }
+                }
+                if (bestPoint) {
+                  const inset = 0.5;
+                  const endX = bestPoint.x - prefDir.x * inset;
+                  const endY = bestPoint.y - prefDir.y * inset;
+                  this.objects.push({
+                    type: "diagonal",
+                    startX: curr.x,
+                    startY: curr.y,
+                    endX,
+                    endY,
+                    color: "#2ecc71",
+                    lineWidth: 1.5,
+                  });
+                  added270++;
+                }
+              }
+            }
+            if (added270 > 0) {
+              this.updateObjectCount();
+              this.redraw();
+              this.saveState();
+              // 메시지는 절삭 메시지와 겹치지 않도록 생략하거나 간단히 유지
+              this.showMessage(`절삭 후 270° 대각선 ${added270}개 생성되었습니다.`);
+            }
+          }
+        }
+
+        // 용마루: 각 대각선의 내부 끝점에서 가장 가까운 다른 대각선까지 선을 그리고,
+        // 만나는 지점이 그 대각선의 끝점이 아니면 해당 지점을 끝점으로 만든다(절삭)
+        drawRidgeLines() {
+          // 기존 용마루 제거 후 다시 그림
+          this.objects = this.objects.filter((o) => o.type !== "ridge");
+          const diagonals = this.objects.filter((o) => o.type === "diagonal");
+          if (diagonals.length < 2) {
+            this.showMessage("연결할 대각선이 부족합니다.");
+            return;
+          }
+
+          // 보조 함수: 점 P에서 선분 AB로 내린 수선의 최근접점과 t 반환
+          const closestPointOnSegment = (px, py, ax, ay, bx, by) => {
+            const vx = bx - ax;
+            const vy = by - ay;
+            const wx = px - ax;
+            const wy = py - ay;
+            const len2 = vx * vx + vy * vy;
+            if (len2 <= 1e-12)
+              return {
+                t: 0,
+                x: ax,
+                y: ay,
+                d2: (px - ax) ** 2 + (py - ay) ** 2,
+              };
+            let t = (wx * vx + wy * vy) / len2;
+            t = Math.max(0, Math.min(1, t));
+            const qx = ax + t * vx;
+            const qy = ay + t * vy;
+            const dx = px - qx;
+            const dy = py - qy;
+            return { t, x: qx, y: qy, d2: dx * dx + dy * dy };
+          };
+
+          const keyOf = (a, b) =>
+            `${Math.round(a.x * 1000)}:${Math.round(a.y * 1000)}|${Math.round(
+              b.x * 1000
+            )}:${Math.round(b.y * 1000)}`;
+          const made = new Set();
+          let created = 0;
+
+          for (let i = 0; i < diagonals.length; i++) {
+            const d = diagonals[i];
+            const p = { x: d.endX, y: d.endY }; // 내부 끝점 기준
+
+            let best = null;
+            let bestIdx = -1;
+            for (let j = 0; j < diagonals.length; j++) {
+              if (i === j) continue;
+              const e = diagonals[j];
+              const cp = closestPointOnSegment(
+                p.x,
+                p.y,
+                e.startX,
+                e.startY,
+                e.endX,
+                e.endY
+              );
+              if (best === null || cp.d2 < best.d2) {
+                best = cp;
+                bestIdx = j;
+              }
+            }
+
+            if (!best) continue;
+
+            const q = { x: best.x, y: best.y };
+            const edgeKey = keyOf(p, q);
+            if (!made.has(edgeKey) && best.d2 > 1e-6) {
+              made.add(edgeKey);
+              this.objects.push({
+                type: "ridge",
+                startX: p.x,
+                startY: p.y,
+                endX: q.x,
+                endY: q.y,
+                color: "#e67e22",
+                lineWidth: 2,
+              });
+              created++;
+            }
+
+            // 만나는 지점이 해당 대각선의 끝점이 아니면, 그 지점을 끝점으로 만든다
+            if (bestIdx >= 0 && best.t > 1e-6 && best.t < 1 - 1e-6) {
+              const target = diagonals[bestIdx];
+              // 더 가까운 끝점을 교체
+              const distToStart = Math.hypot(
+                q.x - target.startX,
+                q.y - target.startY
+              );
+              const distToEnd = Math.hypot(
+                q.x - target.endX,
+                q.y - target.endY
+              );
+              if (distToEnd <= distToStart) {
+                target.endX = q.x;
+                target.endY = q.y;
+              } else {
+                target.startX = q.x;
+                target.startY = q.y;
+              }
+            }
+          }
+
+          this.updateObjectCount();
+          this.redraw();
+          this.saveState();
+          this.showMessage(
+            `용마루 ${created}개 생성 및 필요 시 대각선 끝점 조정 완료.`
+          );
+        }
+      }
+
+      // CAD 시스템 초기화
+      let cadSystem;
+      window.addEventListener("DOMContentLoaded", () => {
+        cadSystem = new AdvancedCADSystemWithChangeMode();
+        console.log("고급 CAD 시스템이 초기화되었습니다.");
+      });
+    </script>
+  </body>
+</html>
